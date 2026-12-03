@@ -4,6 +4,7 @@ import os
 import sys
 import time
 import threading
+from contextlib import nullcontext
 import clr # clr means pythonnet package
 
 KINESIS_DIR = r"C:\Program Files\Thorlabs\Kinesis"  # Verify your install path
@@ -24,13 +25,11 @@ from System import Decimal  # necessary for real world units
 _BBD_DEVICES: dict[str, BenchtopBrushlessMotor] = {}
 _BBD_REFCOUNT: dict[str, int] = {}
 _BBD_INIT_LOCKS: dict[str, threading.Lock] = {}
-_BBD_CHANNEL_USERS: dict[tuple[str, int], int] = {}  # open LinearStage objects per (serial, channel)
+_BBD_CHANNEL_USERS: dict[tuple[str, int], int] = {}  # open (physical) LinearStage objects per (serial, channel)
 
 
 def _get_serial_lock(serial: str) -> threading.Lock:
-    if serial not in _BBD_INIT_LOCKS:
-        _BBD_INIT_LOCKS[serial] = threading.Lock()
-    return _BBD_INIT_LOCKS[serial]
+    return _BBD_INIT_LOCKS.setdefault(serial, threading.Lock())  # one lock per serial, also when two threads ask
 
 class LinearStage:
     """
@@ -107,8 +106,7 @@ class LinearStage:
                     self._start_channel()
         except Exception:
             # The caller never gets this object, so it cannot close it: give back its share of the controller
-            # (reference count, connection), else the controller stays connected after every later close().
-            # _start_channel() has already dealt with the channel's polling.
+            # (polling, reference count, connection), else the controller stays connected after every later close().
             try:
                 self.close()
             except Exception:
@@ -118,23 +116,16 @@ class LinearStage:
         # Done: the stage is ready
 
     def _start_channel(self):
-        """Start the channel and count this object as an open user of its (serial, channel). On a failure the
-        polling is stopped only when no other open object uses the channel (they share one .NET channel object);
-        under the start lock this decision cannot hit another object that is starting the same channel."""
-        try:
-            self._initialize_channel()
-        except Exception:
-            if self._chan is not None and _BBD_CHANNEL_USERS.get((self.serial, self.channel_index), 0) == 0:
-                try:
-                    self._chan.StopPolling()
-                except Exception:
-                    pass
-            self._chan = None  # polling dealt with here: the close() that follows must not stop it
-            raise
+        """Start the channel and count this object as an open user of its (serial, channel), both under the start
+        lock (when there is one), so close() of another object on the channel sees it as soon as it polls."""
+        self._initialize_channel()
         self._register_channel()
 
     def _register_channel(self):
-        """Count this object as an open user of its (serial, channel), see _start_channel()."""
+        """Count this object as an open user of its (serial, channel), see close(). A simulated object has its
+        own device and is not counted."""
+        if self.use_sim:
+            return
         key = (self.serial, self.channel_index)
         _BBD_CHANNEL_USERS[key] = _BBD_CHANNEL_USERS.get(key, 0) + 1
         self._channel_open = True
@@ -341,18 +332,24 @@ class LinearStage:
         if getattr(self, '_closed', False):
             return  # a second close() must not give back the controller reference again
         self._closed = True
-        if getattr(self, '_channel_open', False):
-            self._channel_open = False
+        # Stop polling of the channel only when no other open object uses it (they share one .NET channel object,
+        # e.g. Stage1 and Stage2 set to the same channel by mistake). Under the start lock, like the start and the
+        # count in _start_channel(): an object starting the channel is counted before this decision can be taken.
+        # This also covers the cleanup of a failed start (that object was never counted).
+        start_lock = _get_serial_lock(self.serial) if (self.enable_state_guard and not self.use_sim) else nullcontext()
+        with start_lock:
             key = (self.serial, self.channel_index)
-            _BBD_CHANNEL_USERS[key] = _BBD_CHANNEL_USERS.get(key, 1) - 1
-            if _BBD_CHANNEL_USERS[key] <= 0:
-                _BBD_CHANNEL_USERS.pop(key, None)
-        
-        # Stop polling of current channel
-        try:
-            self._chan.StopPolling()
-        except Exception:
-            pass
+            if getattr(self, '_channel_open', False):
+                self._channel_open = False
+                _BBD_CHANNEL_USERS[key] = _BBD_CHANNEL_USERS.get(key, 1) - 1
+                if _BBD_CHANNEL_USERS[key] <= 0:
+                    _BBD_CHANNEL_USERS.pop(key, None)
+            others = 0 if self.use_sim else _BBD_CHANNEL_USERS.get(key, 0)
+            if others <= 0:
+                try:
+                    self._chan.StopPolling()
+                except Exception:
+                    pass
         
         # Simulation and physical device processing differently
         if self.use_sim:

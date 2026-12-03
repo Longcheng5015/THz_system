@@ -7299,6 +7299,9 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                  <property name="text">
                   <string>Scan devices</string>
                  </property>
+                 <property name="mytype" stdset="0">
+                  <string>clickable_button</string>
+                 </property>
                 </widget>
                </item>
                <item row="1" column="0">

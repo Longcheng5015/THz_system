@@ -7294,6 +7294,9 @@ MO polarization modes also use paired angles.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt
                  <property name="text">
                   <string>Scan devices</string>
                  </property>
+                 <property name="mytype" stdset="0">
+                  <string>clickable_button</string>
+                 </property>
                 </widget>
                </item>
                <item row="1" column="0">

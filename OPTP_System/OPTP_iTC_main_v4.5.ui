@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>1661</width>
-    <height>973</height>
+    <width>1663</width>
+    <height>986</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -3003,12 +3003,6 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                      </property>
                      <item row="0" column="0">
                       <layout class="QGridLayout" name="stage1PositionControls" columnstretch="1,0,3,0">
-                       <property name="horizontalSpacing">
-                        <number>12</number>
-                       </property>
-                       <property name="verticalSpacing">
-                        <number>0</number>
-                       </property>
                        <property name="leftMargin">
                         <number>0</number>
                        </property>
@@ -3020,6 +3014,12 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                        </property>
                        <property name="bottomMargin">
                         <number>9</number>
+                       </property>
+                       <property name="horizontalSpacing">
+                        <number>12</number>
+                       </property>
+                       <property name="verticalSpacing">
+                        <number>0</number>
                        </property>
                        <item row="0" column="0" rowspan="2">
                         <layout class="QVBoxLayout" name="verticalLayout_68">
@@ -3038,7 +3038,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                             <string>Active Instrument?</string>
                            </property>
                            <property name="text">
-                            <string />
+                            <string/>
                            </property>
                            <property name="checked">
                             <bool>true</bool>
@@ -3131,56 +3131,54 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                          </property>
                         </widget>
                        </item>
-                       <item row="1" column="2" alignment="Qt::AlignBottom">
-                        <widget class="QWidget" name="stage1HomeContainer">
-                         <layout class="QVBoxLayout" name="stage1HomeLayout">
-                          <property name="leftMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="topMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="rightMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="bottomMargin">
-                           <number>10</number>
-                          </property>
-                          <property name="spacing">
-                           <number>0</number>
-                          </property>
-                          <item>
-                           <widget class="QPushButton" name="stage1Home">
-                            <property name="sizePolicy">
-                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                              <horstretch>0</horstretch>
-                              <verstretch>0</verstretch>
-                             </sizepolicy>
-                            </property>
-                            <property name="maximumSize">
-                             <size>
-                              <width>16777215</width>
-                              <height>25</height>
-                             </size>
-                            </property>
-                            <property name="font">
-                             <font>
-                              <pointsize>10</pointsize>
-                             </font>
-                            </property>
-                            <property name="toolTip">
-                             <string>Home Stage1 and refresh its current position.</string>
-                            </property>
-                            <property name="text">
-                             <string>Home</string>
-                            </property>
-                            <property name="mytype" stdset="0">
-                             <string>clickable_button</string>
-                            </property>
-                           </widget>
-                          </item>
-                         </layout>
-                        </widget>
+                       <item row="1" column="2">
+                        <layout class="QVBoxLayout" name="stage1HomeLayout">
+                         <property name="spacing">
+                          <number>0</number>
+                         </property>
+                         <property name="leftMargin">
+                          <number>0</number>
+                         </property>
+                         <property name="topMargin">
+                          <number>0</number>
+                         </property>
+                         <property name="rightMargin">
+                          <number>0</number>
+                         </property>
+                         <property name="bottomMargin">
+                          <number>10</number>
+                         </property>
+                         <item>
+                          <widget class="QPushButton" name="stage1Home">
+                           <property name="sizePolicy">
+                            <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                             <horstretch>0</horstretch>
+                             <verstretch>0</verstretch>
+                            </sizepolicy>
+                           </property>
+                           <property name="maximumSize">
+                            <size>
+                             <width>16777215</width>
+                             <height>25</height>
+                            </size>
+                           </property>
+                           <property name="font">
+                            <font>
+                             <pointsize>10</pointsize>
+                            </font>
+                           </property>
+                           <property name="toolTip">
+                            <string>Home Stage1 and refresh its current position.</string>
+                           </property>
+                           <property name="text">
+                            <string>Home</string>
+                           </property>
+                           <property name="mytype" stdset="0">
+                            <string>clickable_button</string>
+                           </property>
+                          </widget>
+                         </item>
+                        </layout>
                        </item>
                        <item row="0" column="3" rowspan="2">
                         <widget class="QFrame" name="stage1Manual">
@@ -3372,9 +3370,6 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                         </widget>
                        </item>
                       </layout>
-                                                                 
-                                           
-                                           
                      </item>
                      <item row="1" column="0">
                       <layout class="QHBoxLayout" name="horizontalLayout_50">
@@ -3973,12 +3968,6 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                      </property>
                      <item row="0" column="0">
                       <layout class="QGridLayout" name="stage2PositionControls" columnstretch="1,0,3,0">
-                       <property name="horizontalSpacing">
-                        <number>12</number>
-                       </property>
-                       <property name="verticalSpacing">
-                        <number>0</number>
-                       </property>
                        <property name="leftMargin">
                         <number>0</number>
                        </property>
@@ -3990,6 +3979,12 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                        </property>
                        <property name="bottomMargin">
                         <number>9</number>
+                       </property>
+                       <property name="horizontalSpacing">
+                        <number>12</number>
+                       </property>
+                       <property name="verticalSpacing">
+                        <number>0</number>
                        </property>
                        <item row="0" column="0" rowspan="2">
                         <layout class="QVBoxLayout" name="verticalLayout_74">
@@ -4008,7 +4003,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                             <string>Active Instrument?</string>
                            </property>
                            <property name="text">
-                            <string />
+                            <string/>
                            </property>
                            <property name="checked">
                             <bool>true</bool>
@@ -4104,56 +4099,54 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                          </property>
                         </widget>
                        </item>
-                       <item row="1" column="2" alignment="Qt::AlignBottom">
-                        <widget class="QWidget" name="stage2HomeContainer">
-                         <layout class="QVBoxLayout" name="stage2HomeLayout">
-                          <property name="leftMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="topMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="rightMargin">
-                           <number>0</number>
-                          </property>
-                          <property name="bottomMargin">
-                           <number>10</number>
-                          </property>
-                          <property name="spacing">
-                           <number>0</number>
-                          </property>
-                          <item>
-                           <widget class="QPushButton" name="stage2Home">
-                            <property name="sizePolicy">
-                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-                              <horstretch>0</horstretch>
-                              <verstretch>0</verstretch>
-                             </sizepolicy>
-                            </property>
-                            <property name="maximumSize">
-                             <size>
-                              <width>16777215</width>
-                              <height>25</height>
-                             </size>
-                            </property>
-                            <property name="font">
-                             <font>
-                              <pointsize>10</pointsize>
-                             </font>
-                            </property>
-                            <property name="toolTip">
-                             <string>Home Stage2 and refresh its current position.</string>
-                            </property>
-                            <property name="text">
-                             <string>Home</string>
-                            </property>
-                            <property name="mytype" stdset="0">
-                             <string>clickable_button</string>
-                            </property>
-                           </widget>
-                          </item>
-                         </layout>
-                        </widget>
+                       <item row="1" column="2">
+                        <layout class="QVBoxLayout" name="stage2HomeLayout">
+                         <property name="spacing">
+                          <number>0</number>
+                         </property>
+                         <property name="leftMargin">
+                          <number>0</number>
+                         </property>
+                         <property name="topMargin">
+                          <number>0</number>
+                         </property>
+                         <property name="rightMargin">
+                          <number>0</number>
+                         </property>
+                         <property name="bottomMargin">
+                          <number>10</number>
+                         </property>
+                         <item>
+                          <widget class="QPushButton" name="stage2Home">
+                           <property name="sizePolicy">
+                            <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                             <horstretch>0</horstretch>
+                             <verstretch>0</verstretch>
+                            </sizepolicy>
+                           </property>
+                           <property name="maximumSize">
+                            <size>
+                             <width>16777215</width>
+                             <height>25</height>
+                            </size>
+                           </property>
+                           <property name="font">
+                            <font>
+                             <pointsize>10</pointsize>
+                            </font>
+                           </property>
+                           <property name="toolTip">
+                            <string>Home Stage2 and refresh its current position.</string>
+                           </property>
+                           <property name="text">
+                            <string>Home</string>
+                           </property>
+                           <property name="mytype" stdset="0">
+                            <string>clickable_button</string>
+                           </property>
+                          </widget>
+                         </item>
+                        </layout>
                        </item>
                        <item row="0" column="3" rowspan="2">
                         <widget class="QFrame" name="stage2Manual">
@@ -4336,9 +4329,6 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                         </widget>
                        </item>
                       </layout>
-                                                                 
-                                           
-                                           
                      </item>
                      <item row="1" column="0">
                       <layout class="QHBoxLayout" name="horizontalLayout_11">
@@ -5068,7 +5058,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                            </property>
                            <property name="maximumSize">
                             <size>
-                             <width>16777215</width>
+                             <width>60</width>
                              <height>16777215</height>
                             </size>
                            </property>
@@ -5707,7 +5697,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                            </property>
                            <property name="maximumSize">
                             <size>
-                             <width>16777215</width>
+                             <width>60</width>
                              <height>16777215</height>
                             </size>
                            </property>
@@ -6335,7 +6325,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                            </property>
                            <property name="maximumSize">
                             <size>
-                             <width>16777215</width>
+                             <width>60</width>
                              <height>24</height>
                             </size>
                            </property>
@@ -7449,6 +7439,9 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                  <property name="text">
                   <string>Scan devices</string>
                  </property>
+                 <property name="mytype" stdset="0">
+                  <string>clickable_button</string>
+                 </property>
                 </widget>
                </item>
                <item row="1" column="0">
@@ -8015,7 +8008,7 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                     </font>
                    </property>
                    <property name="toolTip">
-                    <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=" font-weight:700;"&gt;Scan log&lt;/span&gt;&lt;/p&gt;&lt;p&gt;Test conditions of each scan and its key events (temperature points, data files, peak tracking, how the scan ended), shown live.&lt;/p&gt;&lt;p&gt;Every line is also appended to ScanLog_YYYY-MM-DD.txt in the data save folder.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                    <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Scan log&lt;/span&gt;&lt;/p&gt;&lt;p&gt;Test conditions of each scan and its key events (temperature points, data files, peak tracking, how the scan ended), shown live.&lt;/p&gt;&lt;p&gt;Every line is also appended to ScanLog_YYYY-MM-DD.txt in the data save folder.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                    </property>
                    <property name="readOnly">
                     <bool>true</bool>
@@ -8042,14 +8035,14 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                    <property name="toolTip">
                     <string>Console output of the program (print messages and errors) since it started, shown live; the terminal still gets the same text. Also appended to LiveProcess_YYYY-MM-DD.txt in the data folder (one file per day, everything kept). The box keeps the latest 1000 lines.</string>
                    </property>
+                   <property name="undoRedoEnabled">
+                    <bool>false</bool>
+                   </property>
                    <property name="readOnly">
                     <bool>true</bool>
                    </property>
                    <property name="maximumBlockCount">
                     <number>1000</number>
-                   </property>
-                   <property name="undoRedoEnabled">
-                    <bool>false</bool>
                    </property>
                   </widget>
                  </item>
