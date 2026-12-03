@@ -1630,7 +1630,7 @@ QTabBar::tab:selected {
                        <property name="minimumSize">
                         <size>
                          <width>0</width>
-                         <height>118</height>
+                         <height>96</height>
                         </size>
                        </property>
                        <property name="maximumSize">
@@ -2081,7 +2081,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                        <property name="minimumSize">
                         <size>
                          <width>0</width>
-                         <height>118</height>
+                         <height>96</height>
                         </size>
                        </property>
                        <property name="maximumSize">

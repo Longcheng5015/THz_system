@@ -6,7 +6,7 @@ no hardware; settings and data in a temporary folder that is removed at the end)
 - Live Process sits below the six plots of the right-hand column, in a vertical splitter with them (the divider can be
   dragged), visible on both tabs, 8 lines when the window opens; ScanLog alone in its column of the second tab;
 - every chart is at least as high as listed in MIN_H, at the size the window opens at and at 1920 x 1032: the Lockin 1/2
-  realtime charts 118 px (their height in v1.0 with the window maximised), the polarisation chart 150 px (lowered from
+  realtime charts 96 px (their minimum in this layout), the polarisation chart 150 px (lowered from
   165 / 178 in v1.0 so that Live Process shows two more lines), the six right-hand plots at least this layout's measured
   height less 5 px (a layout change that squeezes a chart fails here);
 - the realtime charts are no higher than 126 px; with the window maximised they reach 126 px, the other rows of the Scan
@@ -102,12 +102,12 @@ check(f'title kept at 18 pt; window title ends with v{version}',
 # ---- right-hand column: the six plots above, Live Process below, in a splitter ----
 PLOTS = ('lockin1XChart', 'lockin1YChart', 'lockin2XChart', 'lockin2YChart', 'tdsChart', 'fdsChart')
 CHARTS = ('realDisChart1', 'realDisChart2', 'polChart') + PLOTS
-# Minimum heights in px, at the opening size and at 1920 x 1032. realDisChart1/2: their minimum in this layout (118, the
-# v1.0 height with the window maximised); polChart: its height in this layout (150, its maximum); the six right-hand
+# Minimum heights in px, at the opening size and at 1920 x 1032. realDisChart1/2: their minimum in this layout (96);
+# polChart: its height in this layout (150, its maximum); the six right-hand
 # plots: this layout as measured on 2026-12-03 (lockin 100 / 111, tds and fds 150 / 167) less 5.
-MIN_H = {'opening': dict(realDisChart1=118, realDisChart2=118, polChart=150, lockin1XChart=95, lockin1YChart=95,
+MIN_H = {'opening': dict(realDisChart1=96, realDisChart2=96, polChart=150, lockin1XChart=95, lockin1YChart=95,
                          lockin2XChart=95, lockin2YChart=95, tdsChart=145, fdsChart=145),
-         '1920x1032': dict(realDisChart1=118, realDisChart2=118, polChart=150, lockin1XChart=106, lockin1YChart=106,
+         '1920x1032': dict(realDisChart1=96, realDisChart2=96, polChart=150, lockin1XChart=106, lockin1YChart=106,
                            lockin2XChart=106, lockin2YChart=106, tdsChart=162, fdsChart=162)}
 REALTIME_MAX = 126
 spl = ui.findChild(QSplitter, 'rightSplitter')
