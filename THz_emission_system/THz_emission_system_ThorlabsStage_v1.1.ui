@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>1661</width>
-    <height>973</height>
+    <height>993</height>
    </rect>
   </property>
   <property name="sizePolicy">
@@ -173,6 +173,9 @@ QProgressBar::chunk {
        <layout class="QGridLayout" name="gridLayout_26">
         <item row="0" column="1">
          <layout class="QVBoxLayout" name="verticalLayout_49" stretch="0,5,7">
+          <property name="bottomMargin">
+           <number>4</number>
+          </property>
           <item>
            <layout class="QHBoxLayout" name="horizontalLayout_screenshot" stretch="0,0,0,0,1">
             <item>
@@ -346,6 +349,12 @@ Available during scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                  <size>
                   <width>0</width>
                   <height>0</height>
+                 </size>
+                </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>178</height>
                  </size>
                 </property>
                 <property name="title">
@@ -998,6 +1007,12 @@ Available during scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                   <verstretch>0</verstretch>
                  </sizepolicy>
                 </property>
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>150</height>
+                 </size>
+                </property>
                 <property name="mytype" stdset="0">
                  <string>chart</string>
                 </property>
@@ -1012,6 +1027,12 @@ Available during scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 <horstretch>0</horstretch>
                 <verstretch>0</verstretch>
                </sizepolicy>
+              </property>
+              <property name="maximumSize">
+               <size>
+                <width>16777215</width>
+                <height>334</height>
+               </size>
               </property>
               <property name="title">
                <string>Temperature Scan</string>
@@ -1509,7 +1530,7 @@ Enter minutes; the min suffix is shown automatically.&lt;br/&gt;
              <property name="maximumSize">
               <size>
                <width>16777215</width>
-               <height>130</height>
+               <height>158</height>
               </size>
              </property>
              <property name="title">
@@ -1521,7 +1542,7 @@ Enter minutes; the min suffix is shown automatically.&lt;br/&gt;
                 <property name="maximumSize">
                  <size>
                   <width>16777215</width>
-                  <height>94</height>
+                  <height>122</height>
                  </size>
                 </property>
                 <property name="font">
@@ -1571,17 +1592,26 @@ QTabBar::tab:selected {
             <string>Scan</string>
            </attribute>
            <layout class="QGridLayout" name="gridLayout_25">
+            <property name="bottomMargin">
+             <number>0</number>
+            </property>
             <item row="0" column="0">
-             <layout class="QGridLayout" name="gridLayout_24">
+             <layout class="QGridLayout" name="gridLayout_24" rowstretch="100,1,0,1,0,1,0,1,0">
               <item row="0" column="0">
                <layout class="QHBoxLayout" name="horizontalLayout_33">
                 <item>
                  <widget class="QGroupBox" name="lockin1Group">
                   <property name="sizePolicy">
-                   <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
                     <horstretch>0</horstretch>
                     <verstretch>0</verstretch>
                    </sizepolicy>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>236</height>
+                   </size>
                   </property>
                   <property name="title">
                    <string>Lockin 1</string>
@@ -1606,7 +1636,7 @@ QTabBar::tab:selected {
                        <property name="maximumSize">
                         <size>
                          <width>16777215</width>
-                         <height>118</height>
+                         <height>126</height>
                         </size>
                        </property>
                        <property name="mytype" stdset="0">
@@ -2023,10 +2053,16 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                 <item>
                  <widget class="QGroupBox" name="lockin2Group">
                   <property name="sizePolicy">
-                   <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
                     <horstretch>0</horstretch>
                     <verstretch>0</verstretch>
                    </sizepolicy>
+                  </property>
+                  <property name="maximumSize">
+                   <size>
+                    <width>16777215</width>
+                    <height>236</height>
+                   </size>
                   </property>
                   <property name="title">
                    <string>Lockin 2</string>
@@ -2051,7 +2087,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                        <property name="maximumSize">
                         <size>
                          <width>16777215</width>
-                         <height>118</height>
+                         <height>126</height>
                         </size>
                        </property>
                        <property name="mytype" stdset="0">
@@ -2466,6 +2502,19 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                </layout>
               </item>
               <item row="1" column="0">
+               <spacer name="scanTabGap_1">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Vertical</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>20</width>
+                  <height>0</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item row="2" column="0">
                <layout class="QGridLayout" name="gridLayout_4" columnstretch="1,1">
                 <item row="0" column="0">
                  <widget class="QGroupBox" name="FlipMount">
@@ -3040,7 +3089,20 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </item>
                </layout>
               </item>
-              <item row="2" column="0">
+              <item row="3" column="0">
+               <spacer name="scanTabGap_2">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Vertical</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>20</width>
+                  <height>0</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item row="4" column="0">
                <layout class="QHBoxLayout" name="horizontalLayout_53">
                 <item>
                  <widget class="QGroupBox" name="stage1Group">
@@ -3740,15 +3802,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                      <item row="2" column="0">
                       <layout class="QHBoxLayout" name="horizontalLayout_39">
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_15">
+                        <layout class="QVBoxLayout" name="verticalLayout_15">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_11">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -3762,7 +3821,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>Scan</string>
+                            <string>Curr.Scan</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -3797,15 +3856,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_18">
+                        <layout class="QVBoxLayout" name="verticalLayout_18">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_12">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -3819,7 +3875,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>Step</string>
+                            <string>Curr.Step</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -3857,15 +3913,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_17">
+                        <layout class="QVBoxLayout" name="verticalLayout_17">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_37">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -3879,7 +3932,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>No.</string>
+                            <string>Curr.NO</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -3917,15 +3970,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_19">
+                        <layout class="QVBoxLayout" name="verticalLayout_19">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_3">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -3939,7 +3989,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>Pos.</string>
+                            <string>Curr. Pos.</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -4705,15 +4755,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                      <item row="2" column="0">
                       <layout class="QHBoxLayout" name="horizontalLayout_52">
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_21">
+                        <layout class="QVBoxLayout" name="verticalLayout_21">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_14">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -4727,7 +4774,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>Scan</string>
+                            <string>Curr.Scan</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -4762,15 +4809,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_23">
+                        <layout class="QVBoxLayout" name="verticalLayout_23">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_13">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -4784,7 +4828,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>Step</string>
+                            <string>Curr.Step</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -4822,15 +4866,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_22">
+                        <layout class="QVBoxLayout" name="verticalLayout_22">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_38">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -4844,7 +4885,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>No.</string>
+                            <string>Curr.NO</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -4882,15 +4923,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_24">
+                        <layout class="QVBoxLayout" name="verticalLayout_24">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>0</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_4">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -4904,7 +4942,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </size>
                            </property>
                            <property name="text">
-                            <string>Pos.</string>
+                            <string>Curr. Pos.</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -4956,7 +4994,20 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </item>
                </layout>
               </item>
-              <item row="3" column="0">
+              <item row="5" column="0">
+               <spacer name="scanTabGap_3">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Vertical</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>20</width>
+                  <height>0</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item row="6" column="0">
                <layout class="QHBoxLayout" name="horizontalLayout_36" stretch="1,1">
                 <item>
                  <widget class="QGroupBox" name="rotary1Group">
@@ -5345,15 +5396,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         <number>6</number>
                        </property>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_28">
+                        <layout class="QVBoxLayout" name="verticalLayout_28">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_32">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -5396,15 +5444,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_86">
+                        <layout class="QVBoxLayout" name="verticalLayout_86">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_58">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -5447,15 +5492,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_89">
+                        <layout class="QVBoxLayout" name="verticalLayout_89">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_59">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -5463,7 +5505,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>Scan</string>
+                            <string>Curr. Scan</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -5504,15 +5546,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_46">
+                        <layout class="QVBoxLayout" name="verticalLayout_46">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_39">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -5520,7 +5559,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>No.</string>
+                            <string>Curr.NO</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -5558,15 +5597,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_45">
+                        <layout class="QVBoxLayout" name="verticalLayout_45">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_16">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -5574,7 +5610,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>Pos.</string>
+                            <string>Curr. Pos.</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -5996,15 +6032,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                      <item>
                       <layout class="QHBoxLayout" name="horizontalLayout_15">
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_40">
+                        <layout class="QVBoxLayout" name="verticalLayout_40">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_34">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6047,15 +6080,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_94">
+                        <layout class="QVBoxLayout" name="verticalLayout_94">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_61">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6098,15 +6128,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_95">
+                        <layout class="QVBoxLayout" name="verticalLayout_95">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_62">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6114,7 +6141,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>Scan</string>
+                            <string>Curr. Scan</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -6155,15 +6182,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_47">
+                        <layout class="QVBoxLayout" name="verticalLayout_47">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_50">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6171,7 +6195,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>No.</string>
+                            <string>Curr.NO</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -6209,15 +6233,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_39">
+                        <layout class="QVBoxLayout" name="verticalLayout_39">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_17">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6225,7 +6246,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>Pos.</string>
+                            <string>Curr. Pos.</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -6277,12 +6298,25 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                 </item>
                </layout>
               </item>
-              <item row="4" column="0">
+              <item row="7" column="0">
+               <spacer name="scanTabGap_4">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Vertical</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>20</width>
+                  <height>0</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
+              <item row="8" column="0">
                <layout class="QHBoxLayout" name="horizontalLayout_42" stretch="1,1">
                 <item>
                  <widget class="QGroupBox" name="rotary3Group">
                   <property name="sizePolicy">
-                   <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
                     <horstretch>0</horstretch>
                     <verstretch>0</verstretch>
                    </sizepolicy>
@@ -6654,15 +6688,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         <number>12</number>
                        </property>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_77">
+                        <layout class="QVBoxLayout" name="verticalLayout_77">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_54">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6705,15 +6736,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_78">
+                        <layout class="QVBoxLayout" name="verticalLayout_78">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_55">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6721,7 +6749,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>No.</string>
+                            <string>Curr.NO</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -6759,15 +6787,12 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="verticalLayout_88">
+                        <layout class="QVBoxLayout" name="verticalLayout_88">
                          <property name="spacing">
-                          <number>4</number>
+                          <number>3</number>
                          </property>
                          <item>
                           <widget class="QLabel" name="label_56">
-                           <property name="alignment">
-                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
-                           </property>
                            <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
@@ -6775,7 +6800,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             </sizepolicy>
                            </property>
                            <property name="text">
-                            <string>Pos.</string>
+                            <string>Curr. Pos.</string>
                            </property>
                            <property name="mytype" stdset="0">
                             <string>label</string>
@@ -7506,19 +7531,6 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                  </widget>
                 </item>
                </layout>
-              </item>
-              <item row="5" column="0">
-               <spacer name="scanTabBottomSpacer">
-                <property name="orientation">
-                 <enum>Qt::Orientation::Vertical</enum>
-                </property>
-                <property name="sizeHint" stdset="0">
-                 <size>
-                  <width>20</width>
-                  <height>0</height>
-                 </size>
-                </property>
-               </spacer>
               </item>
              </layout>
             </item>

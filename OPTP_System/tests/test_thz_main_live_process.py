@@ -4,15 +4,19 @@ Checks on the real GUI (native Qt platform with the window kept off screen, so s
 no hardware; settings and data in a temporary folder that is removed at the end):
 - the title is kept at 18 pt and the window title carries the version of the file;
 - Live Process sits below the six plots of the right-hand column, in a vertical splitter with them (the divider can be
-  dragged), visible on both tabs, 6 lines when the window opens; ScanLog alone in its column of the second tab;
+  dragged), visible on both tabs, 8 lines when the window opens; ScanLog alone in its column of the second tab;
 - every chart is at least as high as listed in MIN_H, at the size the window opens at and at 1920 x 1032: the Lockin 1/2
-  realtime charts and the polarisation chart at least as in v1.0, the six right-hand plots at least this layout's
-  measured height less 5 px (a layout change that squeezes a chart fails here); the realtime charts are also no higher
-  than 118 px (their height in v1.0 with the window maximised) and the Lockin 1/2 boxes no higher than their contents,
-  the remaining height of the Scan tab being blank at its bottom;
+  realtime charts 118 px (their height in v1.0 with the window maximised), the polarisation chart 150 px (lowered from
+  165 / 178 in v1.0 so that Live Process shows two more lines), the six right-hand plots at least this layout's measured
+  height less 5 px (a layout change that squeezes a chart fails here);
+- the realtime charts are no higher than 126 px; with the window maximised they reach 126 px, the other rows of the Scan
+  tab keep their height, its first and last row keep their distance from the top and bottom of the tab, and the rest
+  of the height goes evenly (within 1 px) into the four gaps between the rows;
+- the bottom edges of General Config and Rot3 (the last row of the Scan tab) are level with the bottom edge of Live
+  Process, and the tops of General Config and Rot3 are level;
 - the scan progress readouts (Scan, Step, No., Pos.) are read-only boxes without arrows and with a grey background
   (an input box stays white), the program can still set them, typing does not change them, and each label sits
-  right next to its own box;
+  directly above its own box (two lines, as in v1.0);
 - every `self.ui.<name>` the program uses exists in the window.
 When the PI driver (pipython) is not installed, an import-only stand-in is used; no stage is opened.
 
@@ -48,7 +52,7 @@ exec(compile(source[:source.rindex('app = QApplication()')], str(SRC), 'exec'), 
 
 from PySide6.QtCore import QPoint, QSettings, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QLabel, QMessageBox, QSplitter
+from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QGridLayout, QLabel, QMessageBox, QSplitter
 
 REAL = sys.__stdout__
 TMP = Path(tempfile.mkdtemp(prefix='thz_main_live_process_'))
@@ -98,12 +102,14 @@ check(f'title kept at 18 pt; window title ends with v{version}',
 # ---- right-hand column: the six plots above, Live Process below, in a splitter ----
 PLOTS = ('lockin1XChart', 'lockin1YChart', 'lockin2XChart', 'lockin2YChart', 'tdsChart', 'fdsChart')
 CHARTS = ('realDisChart1', 'realDisChart2', 'polChart') + PLOTS
-# Minimum heights in px. realDisChart1/2 and polChart: v1.0 (ThorlabsStage v1.0, same fonts) at the opening size and at
-# 1920 x 1032; the six right-hand plots: this layout as measured on 2026-12-03 (lockin 97 / 107, tds and fds 146 / 160) less 5.
-MIN_H = {'opening': dict(realDisChart1=64, realDisChart2=64, polChart=165, lockin1XChart=92, lockin1YChart=92,
-                         lockin2XChart=92, lockin2YChart=92, tdsChart=141, fdsChart=141),
-         '1920x1032': dict(realDisChart1=118, realDisChart2=118, polChart=178, lockin1XChart=102, lockin1YChart=102,
-                           lockin2XChart=102, lockin2YChart=102, tdsChart=155, fdsChart=155)}
+# Minimum heights in px, at the opening size and at 1920 x 1032. realDisChart1/2: their minimum in this layout (118, the
+# v1.0 height with the window maximised); polChart: its height in this layout (150, its maximum); the six right-hand
+# plots: this layout as measured on 2026-12-03 (lockin 100 / 111, tds and fds 150 / 167) less 5.
+MIN_H = {'opening': dict(realDisChart1=118, realDisChart2=118, polChart=150, lockin1XChart=95, lockin1YChart=95,
+                         lockin2XChart=95, lockin2YChart=95, tdsChart=145, fdsChart=145),
+         '1920x1032': dict(realDisChart1=118, realDisChart2=118, polChart=150, lockin1XChart=106, lockin1YChart=106,
+                           lockin2XChart=106, lockin2YChart=106, tdsChart=162, fdsChart=162)}
+REALTIME_MAX = 126
 spl = ui.findChild(QSplitter, 'rightSplitter')
 plots_area = spl.widget(0) if spl is not None and spl.count() else None
 check('the six plots (above) and Live Process (below) in a vertical splitter of the right-hand column',
@@ -118,6 +124,22 @@ check('Live Process box unchanged: title, read-only, 1000-line cap',
 
 tabs = ui.tab_2.parentWidget().parentWidget()
 line = box.fontMetrics().lineSpacing()
+scan_grid = ui.findChild(QGridLayout, 'gridLayout_24')   # the rows of the Scan tab (Lockin 1/2, flip mount, Stage, Rot)
+
+
+def scan_rows():
+    """(top margin, row heights, gaps between rows, bottom margin) of the Scan tab, in px."""
+    if scan_grid is None:
+        return None
+    rows = sorted((scan_grid.getItemPosition(i)[0], i) for i in range(scan_grid.count())
+                  if scan_grid.itemAt(i).spacerItem() is None)   # the blanks between the rows are left out
+    rects = [scan_grid.itemAt(i).geometry() for _, i in rows]
+    page = scan_grid.parentWidget()
+    return (rects[0].y(), [r.height() for r in rects], [b.y() - (a.y() + a.height()) for a, b in zip(rects, rects[1:])],
+            page.height() - (rects[-1].y() + rects[-1].height()))
+
+
+opening_rows = None
 for name, size in (('opening', None), ('1920x1032', (1920, 1032))):   # as opened (the .ui size raised to the minimum), then maximised
     if size:
         ui.resize(*size)
@@ -133,20 +155,33 @@ for name, size in (('opening', None), ('1920x1032', (1920, 1032))):   # as opene
     below = top_left(LP).y() >= max(top_left(getattr(ui, n)).y() + getattr(ui, n).height() for n in PLOTS)
     right = top_left(LP).x() >= top_left(ui.tabWidget).x() + ui.tabWidget.width()
     width = plots_area is not None and LP.width() == plots_area.width()
-    enough = lines == 6 if name == 'opening' else lines >= 6
+    enough = lines == 8 if name == 'opening' else lines >= 8
     check(f'window {ui.width()}x{ui.height()}: Live Process {LP.width()}x{LP.height()} below the six plots in the '
           f'right-hand column, on every tab, {lines} lines',
           below and right and width and all(shown) and enough,
           f'below={below}, right={right}, width={width}, shown={shown}, lines={lines}')
+    edges = {w.objectName(): (top_left(w).y(), top_left(w).y() + w.height()) for w in (ui.rotary3Group, ui.scanGroup, LP)}
+    check(f'window {ui.width()}x{ui.height()}: (top, bottom) of Rot3 {edges["rotary3Group"]} and General Config '
+          f'{edges["scanGroup"]} level, bottom level with Live Process {edges["scanProgressGroup"]}',
+          edges['rotary3Group'] == edges['scanGroup'] and edges['scanGroup'][1] == edges['scanProgressGroup'][1])
     heights = {n: getattr(ui, n).height() for n in CHARTS}
     low = {n: f'{h} < {MIN_H[name][n]}' for n, h in heights.items() if h < MIN_H[name][n]}
     check(f'window {ui.width()}x{ui.height()}: chart heights ' + ', '.join(f'{n} {h}' for n, h in heights.items())
           + ' at least as listed in MIN_H', not low, low)
-    tall = {n: heights[n] for n in ('realDisChart1', 'realDisChart2') if heights[n] > 118}
-    loose = {g.objectName(): (g.height(), g.sizeHint().height()) for g in (ui.lockin1Group, ui.lockin2Group)
-             if g.height() > g.sizeHint().height()}
-    check(f'window {ui.width()}x{ui.height()}: realtime charts no higher than 118 px, Lockin 1/2 boxes no higher than their contents',
-          not tall and not loose, f'too high: {tall}, boxes (height, contents): {loose}')
+    realtime = [heights['realDisChart1'], heights['realDisChart2']]
+    rows = scan_rows()
+    if name == 'opening':
+        opening_rows = rows
+        check(f'window {ui.width()}x{ui.height()}: realtime charts {realtime} no higher than {REALTIME_MAX} px, '
+              f'gaps between the Scan tab rows {rows and rows[2]} even within 1 px',
+              rows is not None and max(realtime) <= REALTIME_MAX and max(rows[2]) - min(rows[2]) <= 1, rows)
+    else:
+        ok = (rows is not None and opening_rows is not None and realtime == [REALTIME_MAX] * 2
+              and rows[1][1:] == opening_rows[1][1:] and rows[0] == opening_rows[0] and rows[3] == opening_rows[3]
+              and max(rows[2]) - min(rows[2]) <= 1 and min(rows[2]) > max(opening_rows[2]))
+        check(f'window {ui.width()}x{ui.height()}: realtime charts {realtime} reach {REALTIME_MAX} px; the other Scan tab '
+              f'rows keep their height, top and bottom margin, and the rest goes evenly into the gaps {rows and rows[2]}',
+              ok, f'now (top, rows, gaps, bottom) {rows}, when opened {opening_rows}')
 report(f'  minimum window size {ui.minimumSizeHint().width()}x{ui.minimumSizeHint().height()}')
 
 # ---- readouts ----
@@ -185,11 +220,11 @@ far = []
 for n, w in zip(READOUTS, boxes):
     group, wtl = w.parentWidget(), w.mapTo(w.parentWidget(), QPoint())
     labels = [lab for lab in group.findChildren(QLabel) if lab.isVisible() and lab.parentWidget() is group
-              and abs(lab.mapTo(group, QPoint()).y() + lab.height() / 2 - wtl.y() - w.height() / 2) <= 4
-              and 0 <= wtl.x() - (lab.mapTo(group, QPoint()).x() + lab.width()) <= 8]
-    if len(labels) != 1 or not labels[0].alignment() & Qt.AlignRight:
+              and 0 <= wtl.y() - (lab.mapTo(group, QPoint()).y() + lab.height()) <= 8
+              and lab.mapTo(group, QPoint()).x() < wtl.x() + w.width() and lab.mapTo(group, QPoint()).x() + lab.width() > wtl.x()]
+    if len(labels) != 1:
         far.append(n)
-check('each readout label right-aligned next to its own box', not far, far)
+check('each readout label directly above its own box (two lines, as in v1.0)', not far, far)
 
 # ---- every self.ui.<name> of the program exists ----
 names = sorted(set(re.findall(r'self\.ui\.([A-Za-z_]\w*)', source)))
