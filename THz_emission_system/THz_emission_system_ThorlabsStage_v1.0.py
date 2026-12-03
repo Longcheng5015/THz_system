@@ -11,9 +11,12 @@ including lock-in amplifiers and motorized stages, as well as real-time data vis
 
 # region Import modules
 # Inject inst_libs to path for instrument control, especially for mercuryiTC which is not pip-installable and needs to use the provided .py files
-from proj_tools import ProjectTools
-ProjectTools.inject_inst_libs(__file__)
-ProjectTools.inject_inst_libs(__file__, libs_dir_name="func_cores")
+import sys
+
+if not getattr(sys, "frozen", False):
+    from proj_tools import ProjectTools
+    ProjectTools.inject_inst_libs(__file__)
+    ProjectTools.inject_inst_libs(__file__, libs_dir_name="func_cores")
 
 # import pyside6 for GUI
 import pyqtgraph as pg
@@ -25,7 +28,7 @@ from PySide6.QtCore import QObject, QTimer, QThread, Signal, QEventLoop, Slot, Q
 from MyWidget import LedIndicator
 
 # import packages needed
-import os, json, re, h5py, random, time, traceback, threading, sys, socket            # h5py for .mat file saving
+import os, json, re, h5py, random, time, traceback, threading, socket            # h5py for .mat file saving
 import numpy as np
 import statistics
 import scipy.io as sio
@@ -34,7 +37,6 @@ from pathlib import Path
 
 # Import instrument classes
 from thorlabs_LinearStage_BBD202 import LinearStage
-from physik_E861 import LinearStage as PILinearStage   # stage1: PI N-565.360 on E-861
 from thorlabs_RotaryStage import RotaryStage
 from thorlabs_MFF02 import FilterFlipper
 from thorlabs_PM100D import PM100D
@@ -85,7 +87,7 @@ class moSys:
         uiLoader.registerCustomWidget(pg.PlotWidget)
         uiLoader.registerCustomWidget(LedIndicator)
         import os
-        ui_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'THz_emission_system_iTC_v2.0.ui')
+        ui_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'THz_emission_system_ThorlabsStage_v1.0.ui')
         self.ui = uiLoader.load(ui_path)
         # Before the Live Process mirror connects its own aboutToQuit slot: the Realtime readers then stop
         # first and their last report still reaches the Live Process box and file (window close button too).
@@ -616,21 +618,24 @@ class moSys:
             else:
                 stage1_temp = None
                 try:
-                    serial = self.ui.Stage1_res.currentText().strip()  # E-861 controller serial, set in Inst. Config. tab
-                    chan = str(self.ui.Stage1_ch.value())  # GCS axis ID of the N-565.360 stage
-                    stage1_temp = PILinearStage(
+                    serial = self.ui.Stage1_res.currentText().strip()  # Kinesis controller serial, set in Inst. Config. tab
+                    chan = self.ui.Stage1_ch.value()  # controller channel of the stage
+                    stage1_temp = LinearStage(  # Thorlabs Kinesis stage and controller, as Stage1 in OPTP
                         serial,
-                        axis=chan,
-                        servo_on=True,
-                        reference_if_needed=True,
+                        chan,
+                        poll_ms=250,
+                        enable_state_guard=True,
+                        enable_wait_timeout_ms=5000,
+                        enable_retry_count=2,
+                        enable_poll_interval_ms=100,
                     )
-                    stage1_temp.home_with_guard(60000)  # reference with explicit servo guard
+                    stage1_temp.home_with_guard(60000)  # home with explicit enable guard
                     self.stage1 = stage1_temp
                     self.qwait_time(1000)    # wait for 2 seconds after connect
                     self.ui.stage1CurrPos.setValue(self.stage1.position())  # update current position display
                     self.ui.stage1Led.status = True  # update LED indicator
                     QApplication.processEvents()  # Ensure UI updates immediately
-                    print(f"✓ Stage1 connection successful (serial: {serial}, axis: {chan})")
+                    print(f"✓ Stage1 connection successful (serial: {serial}, channel: {chan})")
                 except Exception as e: 
                     try:
                         if stage1_temp is not None:
@@ -957,9 +962,8 @@ class moSys:
     # Mercury iTC on the instrument Ethernet link. VISA cannot list raw SOCKET resources, so Scan devices
     # checks these addresses (and any SOCKET address already entered) by opening their TCP port.
     ITC_SOCKETS = ('TCPIP0::192.168.50.100::7020::SOCKET',)
-    KINESIS_BOXES = ('Stage2_res', 'Rot1_res', 'Rot2_res', 'Rot3_res', 'FM_res')
-    OTHER_BOXES = ('Stage1_res',)  # PI E-861 serial: typed in, not found by Scan devices
-    CHANNEL_BOXES = ('Stage1_ch', 'Stage2_ch')  # Stage1_ch is the E-861 axis ID; the rotary driver is single-channel
+    KINESIS_BOXES = ('Stage1_res', 'Stage2_res', 'Rot1_res', 'Rot2_res', 'Rot3_res', 'FM_res')
+    CHANNEL_BOXES = ('Stage1_ch', 'Stage2_ch')  # the rotary driver is single-channel
 
     def scan_devices(self):
         """Offer the VISA resources and Kinesis serials visible to this PC in the drop-down lists, keeping the entered values."""
@@ -995,8 +999,9 @@ class moSys:
 
     def load_connection_settings(self):
         """Restore the parameters saved at the last Conn. Instr.; the .ui defaults stay for anything never saved."""
-        settings = QSettings("THz_emission_system", "InstrumentConnections")
-        for name in self.VISA_BOXES + self.KINESIS_BOXES + self.OTHER_BOXES:
+        # Own settings, not those of THz Emission v2.0: there Stage1_res holds the serial of the PI controller.
+        settings = QSettings("THz_emission_system_ThorlabsStage", "InstrumentConnections")
+        for name in self.VISA_BOXES + self.KINESIS_BOXES:
             value = settings.value(name)
             if value is not None:
                 getattr(self.ui, name).setCurrentText(str(value))
@@ -1006,8 +1011,8 @@ class moSys:
                 getattr(self.ui, name).setValue(int(value))
 
     def save_connection_settings(self):
-        settings = QSettings("THz_emission_system", "InstrumentConnections")
-        for name in self.VISA_BOXES + self.KINESIS_BOXES + self.OTHER_BOXES:
+        settings = QSettings("THz_emission_system_ThorlabsStage", "InstrumentConnections")
+        for name in self.VISA_BOXES + self.KINESIS_BOXES:
             settings.setValue(name, getattr(self.ui, name).currentText().strip())
         for name in self.CHANNEL_BOXES:
             settings.setValue(name, getattr(self.ui, name).value())
@@ -1461,7 +1466,7 @@ class moSys:
         values['cali_file_path'] = values['cali_file_path'].strip()
         if values['cali_file_path']:
             values['cali_file_path'] = os.path.abspath(values['cali_file_path'])
-        return {'format': 'THz_Emission.scan_config', 'schema_version': 1, 'application_version': '2.0',
+        return {'format': 'THz_Emission.scan_config', 'schema_version': 1, 'application_version': 'ThorlabsStage 1.0',
                 'saved_at': datetime.now().astimezone().isoformat(timespec='seconds'),
                 'parameters': values, 'temperature_points_K': list(self.tp_manager.temp_sequence)}
 
@@ -1643,7 +1648,9 @@ class moSys:
             current_script_dir = os.path.dirname(os.path.abspath(__file__))
             print(f"Current script directory: {current_script_dir}")
             
-            parent_dir = os.path.dirname(current_script_dir)
+            # The single-file build extracts resources to a temporary directory.
+            parent_dir = (os.path.dirname(sys.executable) if getattr(sys, "frozen", False)
+                          else os.path.dirname(current_script_dir))
             
             data_save_dir = os.path.join(parent_dir, 'THz_emission_Data')
             if not os.path.exists(data_save_dir):
@@ -2152,7 +2159,8 @@ class moSys:
 
                 print(f"TDS/peak-tracking round {pass_no}/2 progress: {idx}/{total} positions...")
                 try:
-                    actual_pos = self.stage1.move_to(pos)  # position read when the PI driver judged the move complete
+                    self.stage1.move_to(pos)
+                    actual_pos = self.stage1.position()  # the Kinesis driver's move_to() returns nothing
                 except Exception as e:
                     print(f"Error moving Stage1 to position {pos} mm during TDS scan: {e}")
                     continue
@@ -2245,8 +2253,8 @@ class moSys:
             # move Stage1 if active
             if self.ui.activeStage1.isChecked() and self.stage1:
                 moving_axis = f"Stage1 to {stage1_pos} mm"
-                # the PI driver returns the position it read when it judged the move complete
-                currStage1Pos = round(self.stage1.move_to(stage1_pos), 3)  # in mm
+                self.stage1.move_to(stage1_pos)  # in mm
+                currStage1Pos = round(self.stage1.position(), 3)  # read back: the Kinesis driver's move_to() returns nothing
 
             # Stage2 and the rotaries move (and are read back) only when their target changes
             if self.ui.activeStage2.isChecked() and self.stage2:
@@ -4257,7 +4265,7 @@ class TempPointsManager:
 
 app = QApplication()
 # load icon for mainwindow
-app.setWindowIcon(QIcon('mo_icon.png'))
+app.setWindowIcon(QIcon(str(Path(__file__).with_name("mo_icon.png"))))
 mosys = moSys()
 mosys.ui.show()
 app.exec()

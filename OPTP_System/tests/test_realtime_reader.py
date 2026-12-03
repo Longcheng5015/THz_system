@@ -40,7 +40,7 @@ from pathlib import Path
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = sys.argv[1] if len(sys.argv) > 1 else 'thz'
-FILES = {'thz': 'THz_emission_system/THz_emission_system_iTC_v2.0.py',
+FILES = {'thz': 'THz_emission_system/THz_emission_system_PIStage_v2.0.py',
          'optp': 'OPTP_System/OPTP_system_iTC_v4.5.py',
          'mo': 'MO_System/MO_system_iTC_v3.1.py',
          'img': 'OPTP_image_System/OPTP_iTC_image_v2.2.py'}

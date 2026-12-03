@@ -3,3 +3,4 @@
 # Binary assets: never touch.
 *.png binary
 *.ico binary
+releases/**/*.exe filter=lfs diff=lfs merge=lfs -text

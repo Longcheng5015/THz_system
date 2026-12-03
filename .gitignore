@@ -52,3 +52,6 @@ venv.bak/
 
 # AI Assistant files
 CLAUDE.md
+
+# Packaged executables (too large for the repository; kept locally)
+releases/**/*.exe

@@ -5,7 +5,8 @@ fake instruments that count every driver call.
    scan moves; a failed move makes the next point move again; a replaced device always moves.
 2. Each lock-in is read with one SNAP? 1,2 per point: no get_x/get_y and no 50 ms gap between X and Y.
 3. Stage1's position is the value move_to() returned; position() is not called (scan points and the
-   peak search).
+   peak search). THz_emission_system_ThorlabsStage_v1.0 (Stage1 on a Thorlabs Kinesis stage, whose
+   move_to() returns nothing): Stage1's position is read back once after every move.
 Also: Jog buttons are disabled and Realtime lock-in timers are stopped during a scan (nothing else may
 move an axis or query a lock-in while the cache and SNAP? reads are in use); repeat blocks, three coupled
 rotaries and a calibration table; the real SR830.snap() parses a SNAP? reply.
@@ -37,6 +38,7 @@ sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
 ns = {'__file__': str(SRC), '__name__': 'thz_point_io_test'}
 exec(compile(source[:source.rindex('app = QApplication()')], str(SRC), 'exec'), ns)
+THORLABS_STAGE1 = 'ThorlabsStage' in SRC.name  # Stage1 on a Kinesis stage: move_to() returns nothing
 
 import h5py
 import numpy as np
@@ -92,7 +94,8 @@ def check(label, condition, detail=''):
 
 
 class PIStage:
-    """Stage1 like physik_E861: move_to() returns the position it measured (here target + 2 um)."""
+    """Stage1 like physik_E861: move_to() returns the position it measured (here target + 2 um). For the
+    Thorlabs Stage1 version like the Kinesis driver: move_to() returns nothing, position() reads target + 2 um."""
     def __init__(self, pos, delay=0.0, slow_move=None, slow_delay=0.0):
         self.pos, self.delay, self.slow_move, self.slow_delay, self.count = pos, delay, slow_move, slow_delay, 0
 
@@ -101,11 +104,11 @@ class PIStage:
         calls.append(('stage1', 'move_to', target))
         time.sleep(self.slow_delay if self.count == self.slow_move else self.delay)
         self.pos = target
-        return target + 0.002
+        return None if THORLABS_STAGE1 else target + 0.002
 
     def position(self):
         calls.append(('stage1', 'position', None))
-        return self.pos
+        return self.pos + 0.002 if THORLABS_STAGE1 else self.pos
 
     def travel_limits(self):
         return 0, 1000
@@ -281,6 +284,11 @@ def count(device, method):
     return sum(1 for dev, meth, _ in calls if dev == device and meth == method)
 
 
+def stage1_reads_ok():
+    """PI Stage1: no position() call (move_to() returns it); Thorlabs Stage1: one read after every move."""
+    return count('stage1', 'position') == (len(moves('stage1')) if THORLABS_STAGE1 else 0)
+
+
 def count_after_first_snap(device, method):
     """Calls of 'method' after the first SNAP? of this device, i.e. after the scan started reading it. A
     Realtime reader thread may still read once between calls.clear() and the scan start."""
@@ -334,10 +342,10 @@ check('Stage2 moves only when its target changes (4 moves instead of 17)',
 check('Rotary2 moves only when its angle changes (2 moves instead of 17)',
       moves('rotary2') == changes(3) == [20, 22] and count('rotary2', 'position') == 2,
       f"moves={moves('rotary2')}")
-check('Stage1 moves at every point; position() never called',
-      len(moves('stage1')) == 17 and count('stage1', 'position') == 0)
+check('Stage1 moves at every point; position() never called (Thorlabs Stage1: read once after each move)',
+      len(moves('stage1')) == 17 and stage1_reads_ok())
 ok_positions = [(t, p) for t, (ok, p) in move_log if ok]
-check('reported positions: Stage1 from move_to(), Stage2/Rotary2 from the last read-back, inactive -1',
+check('reported positions: Stage1 from move_to() (Thorlabs: its read-back), Stage2/Rotary2 from the last read-back, inactive -1',
       len(ok_positions) == 17 and all(
           p[0] == round(t[0] + 0.002, 3) and p[1] == round(t[1] + 0.001, 3)
           and p[3] == round(t[3] + 0.001, 3) and p[2] == -1 and p[4] == -1 for t, p in ok_positions))
@@ -363,7 +371,7 @@ for mode in ('2D_THz', 'THz_pol'):
     check(f'{mode}: 16 points; Stage2/Rotary2 move exactly when their targets change; 16 snaps per lock-in',
           data is not None and len(move_log) == 17 and not errors
           and moves('stage2') == changes(1) and moves('rotary2') == changes(3)
-          and count('stage1', 'position') == 0 and count('lockin1', 'snap') == 16 and count('lockin2', 'snap') == 16
+          and stage1_reads_ok() and count('lockin1', 'snap') == 16 and count('lockin2', 'snap') == 16
           and (data['lockin1_X'] > 10).sum() == 16 and np.allclose(data['lockin1_Y'], -data['lockin1_X']),
           f"stage2 {len(moves('stage2'))} moves, rotary2 {len(moves('rotary2'))} moves")
     report(f'  {mode}: Stage2 {len(moves("stage2"))} moves, Rotary2 {len(moves("rotary2"))} moves for 16 points')
@@ -781,8 +789,8 @@ m.stop_flag = False
 peak = m.get_TDS_peak_pos(FakeThread())
 stage1_moves = moves('stage1')
 shown = [v['stage1_pos'] for name, v in emitted if name == 'position_update']
-check('peak search: shown Stage1 positions come from move_to(), position() not called',
-      peak.get('status') == 'ok' and len(stage1_moves) > 0 and count('stage1', 'position') == 0
+check('peak search: shown Stage1 positions come from move_to(), position() not called (Thorlabs: read back once per move)',
+      peak.get('status') == 'ok' and len(stage1_moves) > 0 and stage1_reads_ok()
       and shown == [round(t + 0.002, 3) for t in stage1_moves],
       f"status={peak.get('status')}, moves={len(stage1_moves)}, position calls={count('stage1', 'position')}")
 

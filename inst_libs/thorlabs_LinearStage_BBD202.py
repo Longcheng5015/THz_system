@@ -98,11 +98,20 @@ class LinearStage:
                 print(f"[Kinesis] Created and connect new BBD device for serial {self.serial}")
 
         init_lock = _get_serial_lock(self.serial) if (self.enable_state_guard and not self.use_sim) else None
-        if init_lock is None:
-            self._initialize_channel()
-        else:
-            with init_lock:
+        try:
+            if init_lock is None:
                 self._initialize_channel()
+            else:
+                with init_lock:
+                    self._initialize_channel()
+        except Exception:
+            # The caller never gets this object, so it cannot close it: give back its share of the controller
+            # (polling, reference count, connection), else the controller stays connected after every later close().
+            try:
+                self.close()
+            except Exception:
+                pass
+            raise
 
         # Done: the stage is ready
 
