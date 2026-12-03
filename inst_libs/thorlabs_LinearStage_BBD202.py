@@ -24,6 +24,7 @@ from System import Decimal  # necessary for real world units
 _BBD_DEVICES: dict[str, BenchtopBrushlessMotor] = {}
 _BBD_REFCOUNT: dict[str, int] = {}
 _BBD_INIT_LOCKS: dict[str, threading.Lock] = {}
+_BBD_CHANNEL_USERS: dict[tuple[str, int], int] = {}  # open LinearStage objects per (serial, channel)
 
 
 def _get_serial_lock(serial: str) -> threading.Lock:
@@ -100,13 +101,14 @@ class LinearStage:
         init_lock = _get_serial_lock(self.serial) if (self.enable_state_guard and not self.use_sim) else None
         try:
             if init_lock is None:
-                self._initialize_channel()
+                self._start_channel()
             else:
-                with init_lock:
-                    self._initialize_channel()
+                with init_lock:  # no other object of this controller starts, fails or is counted meanwhile
+                    self._start_channel()
         except Exception:
             # The caller never gets this object, so it cannot close it: give back its share of the controller
-            # (polling, reference count, connection), else the controller stays connected after every later close().
+            # (reference count, connection), else the controller stays connected after every later close().
+            # _start_channel() has already dealt with the channel's polling.
             try:
                 self.close()
             except Exception:
@@ -114,6 +116,28 @@ class LinearStage:
             raise
 
         # Done: the stage is ready
+
+    def _start_channel(self):
+        """Start the channel and count this object as an open user of its (serial, channel). On a failure the
+        polling is stopped only when no other open object uses the channel (they share one .NET channel object);
+        under the start lock this decision cannot hit another object that is starting the same channel."""
+        try:
+            self._initialize_channel()
+        except Exception:
+            if self._chan is not None and _BBD_CHANNEL_USERS.get((self.serial, self.channel_index), 0) == 0:
+                try:
+                    self._chan.StopPolling()
+                except Exception:
+                    pass
+            self._chan = None  # polling dealt with here: the close() that follows must not stop it
+            raise
+        self._register_channel()
+
+    def _register_channel(self):
+        """Count this object as an open user of its (serial, channel), see _start_channel()."""
+        key = (self.serial, self.channel_index)
+        _BBD_CHANNEL_USERS[key] = _BBD_CHANNEL_USERS.get(key, 0) + 1
+        self._channel_open = True
 
     def _initialize_channel(self):
         # ======== 2) Get appointed channel from controller ========
@@ -313,6 +337,16 @@ class LinearStage:
            use a reference count mechanism to only disconnect when no more users.
         """
         global _BBD_DEVICES, _BBD_REFCOUNT
+
+        if getattr(self, '_closed', False):
+            return  # a second close() must not give back the controller reference again
+        self._closed = True
+        if getattr(self, '_channel_open', False):
+            self._channel_open = False
+            key = (self.serial, self.channel_index)
+            _BBD_CHANNEL_USERS[key] = _BBD_CHANNEL_USERS.get(key, 1) - 1
+            if _BBD_CHANNEL_USERS[key] <= 0:
+                _BBD_CHANNEL_USERS.pop(key, None)
         
         # Stop polling of current channel
         try:

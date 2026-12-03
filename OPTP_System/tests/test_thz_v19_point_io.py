@@ -18,7 +18,7 @@ thread, after the worker has ended. Points not acquired (failed move or read, sc
 a trace with NaN points gets no FFT spectrum (and the previous one moves to the red curve). A lock-in not
 used in the scan is stored as NaN. Clear Display also clears both Realtime traces.
 
-    python OPTP_System/tests/test_thz_v19_point_io.py [path to the GUI .py, default THz Emission v1.9]
+    python OPTP_System/tests/test_thz_v19_point_io.py [path to the GUI .py, default THz Emission PIStage v2.0]
 
 No hardware, offscreen. QSettings and data go to a temporary folder that is removed at the end.
 """
@@ -32,7 +32,7 @@ from pathlib import Path
 
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 ROOT = Path(__file__).resolve().parents[2]
-SRC = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'THz_emission_system/THz_emission_system_iTC_v1.9.py'
+SRC = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.0.py'  # v1.9 is in old_version
 os.chdir(SRC.parent)
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')

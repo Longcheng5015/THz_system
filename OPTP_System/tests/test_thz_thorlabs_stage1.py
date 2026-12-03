@@ -4,7 +4,10 @@ Defaults (controller SN 73854033, channel 1, Lock-in 1 at GPIB0::3::INSTR); Conn
 the Kinesis LinearStage driver and the OPTP parameters and homes it; a failed connection leaves Stage1 closed;
 Scan devices offers Kinesis serials for Stage1; the connection settings are stored apart from those of
 THz Emission v2.0; Move to and Jog use the driver's move_to / move_by and read the position back; Close Instr.
-closes it. The shared Kinesis driver gives the controller back when the channel start fails.
+closes it. The shared Kinesis driver gives the controller back when the channel start fails, without stopping
+the polling of another open object on the same channel (also when the two start at the same time, in either
+order of success and failure), and a second
+close() of one object does not disconnect another channel of the same controller.
 
     python OPTP_System/tests/test_thz_thorlabs_stage1.py [path to the GUI .py]
 
@@ -14,6 +17,8 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
@@ -178,12 +183,30 @@ class FakeChannel:
     IsEnabled = True
     DeviceID = 'fake'
     MotorDeviceSettings = None
+    fail_settings = False  # the settings step fails (after GetChannel and StartPolling)
 
-    def StartPolling(self, ms): pass
-    def StopPolling(self): pass
+    def __init__(self):
+        self.stops = 0
+
+    hold_b = None  # (started, go) events: StartPolling of the thread named 'B' signals and waits
+
+    def StartPolling(self, ms):
+        if FakeChannel.hold_b is not None and threading.current_thread().name == 'B':
+            started, go = FakeChannel.hold_b
+            self.stops_when_b_started = self.stops
+            started.set()
+            go.wait(5)
+
+    def StopPolling(self):
+        self.stops += 1
+
     def EnableDevice(self): pass
     def GetDeviceInfo(self): raise RuntimeError('no info')
-    def LoadMotorConfiguration(self, device_id): return type('Config', (), {'UpdateCurrentConfiguration': lambda self: None})()
+    def LoadMotorConfiguration(self, device_id):
+        if FakeChannel.fail_settings:
+            raise RuntimeError('simulated settings failure')
+        return type('Config', (), {'UpdateCurrentConfiguration': lambda self: None})()
+
     def SetSettings(self, settings, persist): pass
     def IsSettingsInitialized(self): return True
 
@@ -192,7 +215,7 @@ class FakeDevice:
     failing = set()  # channels whose start fails
 
     def __init__(self):
-        self.disconnects = 0
+        self.disconnects, self.channels = 0, {}
 
     def Connect(self, serial): pass
 
@@ -202,7 +225,7 @@ class FakeDevice:
     def GetChannel(self, index):
         if index in FakeDevice.failing:
             raise RuntimeError('simulated channel failure')
-        return FakeChannel()
+        return self.channels.setdefault(index, FakeChannel())  # one .NET channel object per index
 
 
 devices = []
@@ -211,6 +234,13 @@ drv.BenchtopBrushlessMotor = type('BBD', (), {'CreateBenchtopBrushlessMotor': st
     lambda serial: devices.append(FakeDevice()) or devices[-1])})
 drv.DeviceManagerCLI = type('DM', (), {'BuildDeviceList': staticmethod(lambda: None)})
 real = drv.LinearStage
+
+
+def wait_until(condition, timeout=5.0):
+    end = time.monotonic() + timeout
+    while not condition() and time.monotonic() < end:
+        time.sleep(0.005)
+    return condition()
 
 
 def open_stage(serial, channel):
@@ -247,11 +277,145 @@ try:
     other.close()
     check('driver: a failed channel on a controller shared with another channel leaves that channel connected',
           kept and shared.disconnects == 1 and 'T2' not in drv._BBD_REFCOUNT, f'kept={kept}, disconnects={shared.disconnects}')
+    first = open_stage('T3', 1)
+    channel = devices[-1].channels[1]
+    FakeChannel.fail_settings = True
+    try:
+        open_stage('T3', 1)  # Stage2 set to the same controller and channel by mistake
+        raised = False
+    except RuntimeError:
+        raised = True
+    FakeChannel.fail_settings = False
+    still = raised and channel.stops == 0 and drv._BBD_REFCOUNT.get('T3') == 1 and devices[-1].disconnects == 0
+    first.close()
+    check('driver: a failed second object on the same channel leaves the first one polling and connected',
+          still and channel.stops == 1 and devices[-1].disconnects == 1 and ('T3', 1) not in drv._BBD_CHANNEL_USERS,
+          f'raised={raised}, stops={channel.stops}, disconnects={devices[-1].disconnects}')
+    # the same two objects at the same time: A has started the channel and is paused before it is counted
+    paused, release, holder, errors_b = threading.Event(), threading.Event(), {}, []
+    real_register = real._register_channel
+
+    def slow_register(self):
+        if self.serial == 'T4' and not paused.is_set():
+            paused.set()
+            release.wait(2)
+        real_register(self)
+
+    def open_b():
+        try:
+            open_stage('T4', 1)
+        except RuntimeError as e:
+            errors_b.append(e)
+
+    real._register_channel = slow_register
+    try:
+        thread_a = threading.Thread(target=lambda: holder.setdefault('a', open_stage('T4', 1)))
+        thread_a.start()
+        paused.wait(2)
+        FakeChannel.fail_settings = True
+        thread_b = threading.Thread(target=open_b)
+        thread_b.start()
+        arrived = wait_until(lambda: drv._BBD_REFCOUNT.get('T4') == 2)  # B holds its controller reference
+        thread_b.join(0.5)  # B waits for the start lock; with the count outside the lock it fails here instead
+        b_waited = thread_b.is_alive()
+        release.set()
+        thread_a.join(5)
+        thread_b.join(5)
+        ended = not thread_a.is_alive() and not thread_b.is_alive()
+    finally:
+        real._register_channel = real_register
+        FakeChannel.fail_settings = False
+    channel4 = devices[-1].channels[1]
+    running = (arrived and b_waited and ended and 'a' in holder and errors_b and channel4.stops == 0
+               and drv._BBD_REFCOUNT.get('T4') == 1)
+    if 'a' in holder:
+        holder['a'].close()
+    check('driver: two objects on the same channel starting at the same time, the second failing: the first keeps polling',
+          running and channel4.stops == 1 and 'T4' not in drv._BBD_REFCOUNT,
+          f"arrived={arrived}, waited={b_waited}, ended={ended}, opened={'a' in holder}, failed={len(errors_b)}, "
+          f"stops={channel4.stops}")
+
+    # A fails first; B starts the same channel while A gives its controller reference back
+    a_go, a_started = threading.Event(), threading.Event()
+    b_started, b_go = threading.Event(), threading.Event()
+    results6, closing = {}, {}
+    real_close = real.close
+
+    def watched_close(self):
+        if self.serial == 'T6' and threading.current_thread().name == 'A' and not closing:
+            closing['a'] = b_started.wait(5)  # A's cleanup runs while B has started the channel, not yet counted
+            real_close(self)
+            FakeChannel.fail_settings = False
+            b_go.set()
+            return
+        real_close(self)
+
+    def run_a():
+        try:
+            open_stage('T6', 1)
+            results6['a'] = 'opened'
+        except RuntimeError:
+            results6['a'] = 'failed'
+
+    def run_b():
+        results6['b'] = open_stage('T6', 1)
+
+    real_start = FakeChannel.StartPolling
+
+    def start_a(self, ms):
+        if threading.current_thread().name == 'A' and not a_started.is_set():
+            a_started.set()
+            a_go.wait(5)
+        real_start(self, ms)
+
+    FakeChannel.StartPolling = start_a
+    real.close = watched_close
+    FakeChannel.hold_b = (b_started, b_go)
+    FakeChannel.fail_settings = True  # A fails after starting the polling
+    try:
+        thread_a = threading.Thread(target=run_a, name='A')
+        thread_b = threading.Thread(target=run_b, name='B')
+        thread_a.start()
+        a_inside = a_started.wait(5)  # A holds the start lock
+        thread_b.start()
+        b_arrived = wait_until(lambda: drv._BBD_REFCOUNT.get('T6') == 2)
+        a_go.set()
+        thread_a.join(5)
+        thread_b.join(5)
+        ended6 = not thread_a.is_alive() and not thread_b.is_alive()
+    finally:
+        real.close = real_close
+        FakeChannel.StartPolling = real_start
+        FakeChannel.hold_b = None
+        FakeChannel.fail_settings = False
+    channel6 = devices[-1].channels[1]
+    stopped_on_b = channel6.stops - getattr(channel6, 'stops_when_b_started', 0)
+    opened_b = isinstance(results6.get('b'), real)
+    kept6 = (a_inside and b_arrived and ended6 and closing.get('a') and results6.get('a') == 'failed' and opened_b
+             and stopped_on_b == 0 and drv._BBD_REFCOUNT.get('T6') == 1)
+    if opened_b:
+        results6['b'].close()
+    check('driver: A fails first and B starts the same channel during the cleanup of A: B keeps polling and stays connected',
+          kept6 and 'T6' not in drv._BBD_REFCOUNT,
+          f"inside={a_inside}, arrived={b_arrived}, ended={ended6}, a={results6.get('a')}, b opened={opened_b}, "
+          f"stops after B started={stopped_on_b}")
+
+    first5, second5 = open_stage('T5', 1), open_stage('T5', 2)
+    device5 = devices[-1]
+    first5.close()
+    first5.close()
+    kept5 = drv._BBD_REFCOUNT.get('T5') == 1 and device5.disconnects == 0
+    second5.close()
+    check('driver: closing one object twice does not disconnect another channel of the same controller',
+          kept5 and device5.disconnects == 1 and 'T5' not in drv._BBD_REFCOUNT, f'kept={kept5}, disconnects={device5.disconnects}')
 finally:
     drv.BenchtopBrushlessMotor, drv.DeviceManagerCLI = saved
-    for serial in ('T1', 'T2'):
+    FakeChannel.fail_settings = False
+    for serial in ('T1', 'T2', 'T3', 'T4', 'T5', 'T6'):
         drv._BBD_REFCOUNT.pop(serial, None)
         drv._BBD_DEVICES.pop(serial, None)
+        for channel_index in (1, 2):
+            drv._BBD_CHANNEL_USERS.pop((serial, channel_index), None)
 
 m.stop_console_mirror()
 ui.close()
