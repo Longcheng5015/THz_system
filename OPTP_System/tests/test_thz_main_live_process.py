@@ -3,8 +3,13 @@
 Checks on the real GUI (native Qt platform with the window kept off screen, so sizes use the real fonts;
 no hardware; settings and data in a temporary folder that is removed at the end):
 - the title is kept at 18 pt and the window title carries the version of the file;
-- the main area and Live Process sit in a vertical splitter: Live Process across the full width below the main
-  area, visible on both tabs, at least 3 lines at the default size; ScanLog alone in its column of the second tab;
+- Live Process sits below the six plots of the right-hand column, in a vertical splitter with them (the divider can be
+  dragged), visible on both tabs, 6 lines when the window opens; ScanLog alone in its column of the second tab;
+- every chart is at least as high as listed in MIN_H, at the size the window opens at and at 1920 x 1032: the Lockin 1/2
+  realtime charts and the polarisation chart at least as in v1.0, the six right-hand plots at least this layout's
+  measured height less 5 px (a layout change that squeezes a chart fails here); the realtime charts are also no higher
+  than 118 px (their height in v1.0 with the window maximised) and the Lockin 1/2 boxes no higher than their contents,
+  the remaining height of the Scan tab being blank at its bottom;
 - the scan progress readouts (Scan, Step, No., Pos.) are read-only boxes without arrows and with a grey background
   (an input box stays white), the program can still set them, typing does not change them, and each label sits
   right next to its own box;
@@ -13,7 +18,8 @@ When the PI driver (pipython) is not installed, an import-only stand-in is used;
 
     python OPTP_System/tests/test_thz_main_live_process.py [path to the GUI .py, default ThorlabsStage v1.1]
 
-On ThorlabsStage v1.0 / PIStage v2.0 (Live Process on the second tab) the layout and readout checks fail.
+On ThorlabsStage v1.0 / PIStage v2.0 (Live Process on the second tab) the layout and readout checks fail; on the first
+v1.1 layout (Live Process across the full width at the bottom) the realtime chart heights fail.
 """
 import os
 import re
@@ -89,12 +95,22 @@ check(f'title kept at 18 pt; window title ends with v{version}',
       ui.titlelabel.isVisible() and ui.titlelabel.font().pointSize() == 18 and ui.windowTitle().endswith('v' + version),
       f'{ui.titlelabel.font().pointSize()} pt, {ui.windowTitle()!r}')
 
-# ---- splitter: main area above, Live Process below ----
-spl = ui.findChild(QSplitter, 'mainSplitter')
-check('main area and Live Process in a vertical splitter (main area first)',
+# ---- right-hand column: the six plots above, Live Process below, in a splitter ----
+PLOTS = ('lockin1XChart', 'lockin1YChart', 'lockin2XChart', 'lockin2YChart', 'tdsChart', 'fdsChart')
+CHARTS = ('realDisChart1', 'realDisChart2', 'polChart') + PLOTS
+# Minimum heights in px. realDisChart1/2 and polChart: v1.0 (ThorlabsStage v1.0, same fonts) at the opening size and at
+# 1920 x 1032; the six right-hand plots: this layout as measured on 2026-12-03 (lockin 97 / 107, tds and fds 146 / 160) less 5.
+MIN_H = {'opening': dict(realDisChart1=64, realDisChart2=64, polChart=165, lockin1XChart=92, lockin1YChart=92,
+                         lockin2XChart=92, lockin2YChart=92, tdsChart=141, fdsChart=141),
+         '1920x1032': dict(realDisChart1=118, realDisChart2=118, polChart=178, lockin1XChart=102, lockin1YChart=102,
+                           lockin2XChart=102, lockin2YChart=102, tdsChart=155, fdsChart=155)}
+spl = ui.findChild(QSplitter, 'rightSplitter')
+plots_area = spl.widget(0) if spl is not None and spl.count() else None
+check('the six plots (above) and Live Process (below) in a vertical splitter of the right-hand column',
       spl is not None and spl.orientation() == Qt.Vertical and spl.count() == 2
-      and spl.widget(0).objectName() == 'mainArea' and spl.widget(1) is LP,
-      'no mainSplitter' if spl is None else [spl.widget(i).objectName() for i in range(spl.count())])
+      and plots_area.objectName() == 'plotsArea' and spl.widget(1) is LP
+      and all(plots_area.isAncestorOf(getattr(ui, n)) for n in PLOTS) and not ui.tabWidget.isAncestorOf(LP),
+      'no rightSplitter' if spl is None else [spl.widget(i).objectName() for i in range(spl.count())])
 check('Live Process is not on the second tab any more; ScanLog stays there',
       not ui.tab_2.isAncestorOf(LP) and ui.tab_2.isAncestorOf(ui.ScanLog))
 check('Live Process box unchanged: title, read-only, 1000-line cap',
@@ -102,9 +118,10 @@ check('Live Process box unchanged: title, read-only, 1000-line cap',
 
 tabs = ui.tab_2.parentWidget().parentWidget()
 line = box.fontMetrics().lineSpacing()
-for size in ((1749, 989), (1920, 1032)):
-    ui.resize(*size)
-    app.processEvents()
+for name, size in (('opening', None), ('1920x1032', (1920, 1032))):   # as opened (the .ui size raised to the minimum), then maximised
+    if size:
+        ui.resize(*size)
+        app.processEvents()
     shown = []
     for i in range(tabs.count()):
         tabs.setCurrentIndex(i)
@@ -113,13 +130,23 @@ for size in ((1749, 989), (1920, 1032)):
     tabs.setCurrentIndex(0)
     app.processEvents()
     lines = box.viewport().height() // line
-    main = ui.mainArea if spl is not None else None
-    below = main is not None and top_left(LP).y() >= top_left(main).y() + main.height()
-    full = spl is not None and LP.width() == spl.width() and spl.width() >= 0.95 * ui.centralWidget().width()
-    check(f'window {ui.width()}x{ui.height()}: Live Process {LP.width()}x{LP.height()} below the main area, '
-          f'full width, on every tab, {lines} lines',
-          below and full and all(shown) and lines >= 3,
-          f'below={below}, full={full}, shown={shown}, lines={lines}')
+    below = top_left(LP).y() >= max(top_left(getattr(ui, n)).y() + getattr(ui, n).height() for n in PLOTS)
+    right = top_left(LP).x() >= top_left(ui.tabWidget).x() + ui.tabWidget.width()
+    width = plots_area is not None and LP.width() == plots_area.width()
+    enough = lines == 6 if name == 'opening' else lines >= 6
+    check(f'window {ui.width()}x{ui.height()}: Live Process {LP.width()}x{LP.height()} below the six plots in the '
+          f'right-hand column, on every tab, {lines} lines',
+          below and right and width and all(shown) and enough,
+          f'below={below}, right={right}, width={width}, shown={shown}, lines={lines}')
+    heights = {n: getattr(ui, n).height() for n in CHARTS}
+    low = {n: f'{h} < {MIN_H[name][n]}' for n, h in heights.items() if h < MIN_H[name][n]}
+    check(f'window {ui.width()}x{ui.height()}: chart heights ' + ', '.join(f'{n} {h}' for n, h in heights.items())
+          + ' at least as listed in MIN_H', not low, low)
+    tall = {n: heights[n] for n in ('realDisChart1', 'realDisChart2') if heights[n] > 118}
+    loose = {g.objectName(): (g.height(), g.sizeHint().height()) for g in (ui.lockin1Group, ui.lockin2Group)
+             if g.height() > g.sizeHint().height()}
+    check(f'window {ui.width()}x{ui.height()}: realtime charts no higher than 118 px, Lockin 1/2 boxes no higher than their contents',
+          not tall and not loose, f'too high: {tall}, boxes (height, contents): {loose}')
 report(f'  minimum window size {ui.minimumSizeHint().width()}x{ui.minimumSizeHint().height()}')
 
 # ---- readouts ----

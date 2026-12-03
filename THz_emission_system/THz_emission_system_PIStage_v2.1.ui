@@ -124,7 +124,19 @@ QProgressBar::chunk {
       <item row="0" column="0">
        <widget class="QWidget" name="widget" native="true">
         <layout class="QVBoxLayout" name="verticalLayout_67">
-         <property name="bottomMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="leftMargin"><number>0</number></property><item>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <item>
           <widget class="QLabel" name="titlelabel">
            <property name="sizePolicy">
             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
@@ -158,8 +170,8 @@ QProgressBar::chunk {
        </widget>
       </item>
       <item row="1" column="0">
-       <widget class="QSplitter" name="mainSplitter"><property name="handleWidth"><number>7</number></property><property name="childrenCollapsible"><bool>true</bool></property><property name="orientation"><enum>Qt::Vertical</enum></property><widget class="QWidget" name="mainArea"><property name="sizePolicy"><sizepolicy hsizetype="Preferred" vsizetype="Expanding"><horstretch>0</horstretch><verstretch>1</verstretch></sizepolicy></property><layout class="QGridLayout" name="gridLayout_26">
-        <property name="bottomMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="leftMargin"><number>0</number></property><item row="0" column="1">
+       <layout class="QGridLayout" name="gridLayout_26">
+        <item row="0" column="1">
          <layout class="QVBoxLayout" name="verticalLayout_49" stretch="0,5,7">
           <item>
            <layout class="QHBoxLayout" name="horizontalLayout_screenshot" stretch="0,0,0,0,1">
@@ -1377,95 +1389,164 @@ Enter minutes; the min suffix is shown automatically.&lt;br/&gt;
            </layout>
           </item>
           <item>
-           <layout class="QGridLayout" name="gridLayout" rowstretch="2,2,3">
-            <property name="topMargin">
-             <number>6</number>
+           <widget class="QSplitter" name="rightSplitter">
+            <property name="handleWidth">
+             <number>7</number>
             </property>
-            <item row="0" column="0">
-             <widget class="PlotWidget" name="lockin1XChart" native="true">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
+            <property name="childrenCollapsible">
+             <bool>true</bool>
+            </property>
+            <property name="orientation">
+             <enum>Qt::Orientation::Vertical</enum>
+            </property>
+            <widget class="QWidget" name="plotsArea">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>1</verstretch>
+              </sizepolicy>
+             </property>
+             <layout class="QGridLayout" name="gridLayout" rowstretch="2,2,3">
+              <property name="bottomMargin">
+               <number>0</number>
               </property>
-              <property name="mytype" stdset="0">
-               <string>chart</string>
+              <property name="rightMargin">
+               <number>0</number>
               </property>
-             </widget>
-            </item>
-            <item row="0" column="1">
-             <widget class="PlotWidget" name="lockin1YChart" native="true">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
+              <property name="leftMargin">
+               <number>0</number>
               </property>
-              <property name="mytype" stdset="0">
-               <string>chart</string>
+              <property name="topMargin">
+               <number>6</number>
               </property>
-             </widget>
-            </item>
-            <item row="1" column="0">
-             <widget class="PlotWidget" name="lockin2XChart" native="true">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="styleSheet">
-               <string notr="true"/>
-              </property>
-              <property name="mytype" stdset="0">
-               <string>chart</string>
-              </property>
-             </widget>
-            </item>
-            <item row="1" column="1">
-             <widget class="PlotWidget" name="lockin2YChart" native="true">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="styleSheet">
-               <string notr="true"/>
-              </property>
-              <property name="mytype" stdset="0">
-               <string>chart</string>
-              </property>
-             </widget>
-            </item>
-            <item row="2" column="0">
-             <widget class="PlotWidget" name="tdsChart" native="true">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="mytype" stdset="0">
-               <string>chart</string>
-              </property>
-             </widget>
-            </item>
-            <item row="2" column="1">
-             <widget class="PlotWidget" name="fdsChart" native="true">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="mytype" stdset="0">
-               <string>chart</string>
-              </property>
-             </widget>
-            </item>
-           </layout>
+              <item row="0" column="0">
+               <widget class="PlotWidget" name="lockin1XChart" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="mytype" stdset="0">
+                 <string>chart</string>
+                </property>
+               </widget>
+              </item>
+              <item row="0" column="1">
+               <widget class="PlotWidget" name="lockin1YChart" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="mytype" stdset="0">
+                 <string>chart</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="0">
+               <widget class="PlotWidget" name="lockin2XChart" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true"/>
+                </property>
+                <property name="mytype" stdset="0">
+                 <string>chart</string>
+                </property>
+               </widget>
+              </item>
+              <item row="1" column="1">
+               <widget class="PlotWidget" name="lockin2YChart" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="styleSheet">
+                 <string notr="true"/>
+                </property>
+                <property name="mytype" stdset="0">
+                 <string>chart</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="0">
+               <widget class="PlotWidget" name="tdsChart" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="mytype" stdset="0">
+                 <string>chart</string>
+                </property>
+               </widget>
+              </item>
+              <item row="2" column="1">
+               <widget class="PlotWidget" name="fdsChart" native="true">
+                <property name="sizePolicy">
+                 <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                  <horstretch>0</horstretch>
+                  <verstretch>0</verstretch>
+                 </sizepolicy>
+                </property>
+                <property name="mytype" stdset="0">
+                 <string>chart</string>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+            <widget class="QGroupBox" name="scanProgressGroup">
+             <property name="maximumSize">
+              <size>
+               <width>16777215</width>
+               <height>130</height>
+              </size>
+             </property>
+             <property name="title">
+              <string>Live Process</string>
+             </property>
+             <layout class="QVBoxLayout" name="scanProgressLayout">
+              <item>
+               <widget class="QPlainTextEdit" name="scanProgressText">
+                <property name="maximumSize">
+                 <size>
+                  <width>16777215</width>
+                  <height>94</height>
+                 </size>
+                </property>
+                <property name="font">
+                 <font>
+                  <family>Consolas</family>
+                  <pointsize>9</pointsize>
+                 </font>
+                </property>
+                <property name="toolTip">
+                 <string>Console output of the program (print messages and errors) since it started, shown live; the terminal still gets the same text. Also appended to LiveProcess_YYYY-MM-DD.txt in the data folder (one file per day, everything kept). The box keeps the latest 1000 lines.</string>
+                </property>
+                <property name="readOnly">
+                 <bool>true</bool>
+                </property>
+                <property name="maximumBlockCount">
+                 <number>1000</number>
+                </property>
+                <property name="undoRedoEnabled">
+                 <bool>false</bool>
+                </property>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </widget>
           </item>
          </layout>
         </item>
@@ -1497,7 +1578,7 @@ QTabBar::tab:selected {
                 <item>
                  <widget class="QGroupBox" name="lockin1Group">
                   <property name="sizePolicy">
-                   <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
                     <horstretch>0</horstretch>
                     <verstretch>0</verstretch>
                    </sizepolicy>
@@ -1516,6 +1597,18 @@ QTabBar::tab:selected {
                      </property>
                      <item>
                       <widget class="PlotWidget" name="realDisChart1" native="true">
+                       <property name="minimumSize">
+                        <size>
+                         <width>0</width>
+                         <height>118</height>
+                        </size>
+                       </property>
+                       <property name="maximumSize">
+                        <size>
+                         <width>16777215</width>
+                         <height>118</height>
+                        </size>
+                       </property>
                        <property name="mytype" stdset="0">
                         <string>chart</string>
                        </property>
@@ -1930,7 +2023,7 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                 <item>
                  <widget class="QGroupBox" name="lockin2Group">
                   <property name="sizePolicy">
-                   <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+                   <sizepolicy hsizetype="Expanding" vsizetype="Maximum">
                     <horstretch>0</horstretch>
                     <verstretch>0</verstretch>
                    </sizepolicy>
@@ -1949,6 +2042,18 @@ Available when connected and not scanning.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</
                      </property>
                      <item>
                       <widget class="PlotWidget" name="realDisChart2" native="true">
+                       <property name="minimumSize">
+                        <size>
+                         <width>0</width>
+                         <height>118</height>
+                        </size>
+                       </property>
+                       <property name="maximumSize">
+                        <size>
+                         <width>16777215</width>
+                         <height>118</height>
+                        </size>
+                       </property>
                        <property name="mytype" stdset="0">
                         <string>chart</string>
                        </property>
@@ -3639,9 +3744,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                       <layout class="QHBoxLayout" name="horizontalLayout_39">
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_15">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_11">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -3663,7 +3774,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="stage1CurrScan">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -3675,15 +3795,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                              <height>16777215</height>
                             </size>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_18">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_12">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -3705,7 +3831,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="stage1CurrStep">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -3720,15 +3855,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                            <property name="maximum">
                             <number>10000</number>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_17">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_37">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -3750,7 +3891,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="stage1CurrStepNO">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -3765,15 +3915,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                            <property name="maximum">
                             <number>10000</number>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_19">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_3">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -3795,7 +3951,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QDoubleSpinBox" name="stage1CurrPos">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4544,9 +4709,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                       <layout class="QHBoxLayout" name="horizontalLayout_52">
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_21">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_14">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4568,7 +4739,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="stage2CurrScan">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4580,15 +4760,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                              <height>16777215</height>
                             </size>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_23">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_13">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4610,7 +4796,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="stage2CurrStep">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4625,15 +4820,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                            <property name="maximum">
                             <number>10000</number>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_22">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_38">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4655,7 +4856,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="stage2CurrStepNO">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4670,15 +4880,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                            <property name="maximum">
                             <number>10000</number>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_24">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_4">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -4700,7 +4916,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QDoubleSpinBox" name="stage2CurrPos">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5124,9 +5349,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </property>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_28">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_32">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5169,9 +5400,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_86">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_58">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5214,9 +5451,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_89">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_59">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5232,7 +5475,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="Rot1CurrScan">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5256,9 +5508,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_46">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_39">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5274,7 +5532,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="rotary1CurrStepNO">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5289,15 +5556,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                            <property name="maximum">
                             <number>10000</number>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_45">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_16">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5313,7 +5586,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QDoubleSpinBox" name="rot1CurrPos">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5718,9 +6000,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                       <layout class="QHBoxLayout" name="horizontalLayout_15">
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_40">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_34">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5763,9 +6051,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_94">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_61">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5808,9 +6102,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_95">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_62">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5826,7 +6126,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="Rot2CurrScan">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5850,9 +6159,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_47">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_50">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5868,7 +6183,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="rotary2CurrStepNO">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5883,15 +6207,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                            <property name="maximum">
                             <number>10000</number>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_39">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_17">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -5907,7 +6237,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QDoubleSpinBox" name="rot2CurrPos">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -6319,9 +6658,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </property>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_77">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_54">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -6364,9 +6709,15 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_78">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_55">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -6382,7 +6733,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QSpinBox" name="rotary3CurrStepNO">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -6397,15 +6757,21 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                            <property name="maximum">
                             <number>10000</number>
                            </property>
-                           </widget>
+                          </widget>
                          </item>
                         </layout>
                        </item>
                        <item>
                         <layout class="QHBoxLayout" name="verticalLayout_88">
-                         <property name="spacing"><number>4</number></property><item>
+                         <property name="spacing">
+                          <number>4</number>
+                         </property>
+                         <item>
                           <widget class="QLabel" name="label_56">
-                           <property name="alignment"><set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set></property><property name="sizePolicy">
+                           <property name="alignment">
+                            <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -6421,7 +6787,16 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          </item>
                          <item>
                           <widget class="QDoubleSpinBox" name="rot3CurrPos">
-                           <property name="mytype" stdset="0"><string>readout</string></property><property name="buttonSymbols"><enum>QAbstractSpinBox::NoButtons</enum></property><property name="readOnly"><bool>true</bool></property><property name="sizePolicy">
+                           <property name="mytype" stdset="0">
+                            <string>readout</string>
+                           </property>
+                           <property name="buttonSymbols">
+                            <enum>QAbstractSpinBox::NoButtons</enum>
+                           </property>
+                           <property name="readOnly">
+                            <bool>true</bool>
+                           </property>
+                           <property name="sizePolicy">
                             <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
@@ -7135,6 +7510,19 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                 </item>
                </layout>
               </item>
+              <item row="5" column="0">
+               <spacer name="scanTabBottomSpacer">
+                <property name="orientation">
+                 <enum>Qt::Orientation::Vertical</enum>
+                </property>
+                <property name="sizeHint" stdset="0">
+                 <size>
+                  <width>20</width>
+                  <height>0</height>
+                 </size>
+                </property>
+               </spacer>
+              </item>
              </layout>
             </item>
            </layout>
@@ -7749,7 +8137,7 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                 </layout>
                </widget>
               </item>
-              </layout>
+             </layout>
             </item>
             <item row="1" column="0">
              <widget class="QTabWidget" name="configTabs">
@@ -7935,36 +8323,7 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
          </widget>
         </item>
        </layout>
-      </widget><widget class="QGroupBox" name="scanProgressGroup">
-                <property name="title">
-                 <string>Live Process</string>
-                </property>
-                <layout class="QVBoxLayout" name="scanProgressLayout">
-                 <item>
-                  <widget class="QPlainTextEdit" name="scanProgressText">
-                   <property name="font">
-                    <font>
-                     <family>Consolas</family>
-                     <pointsize>9</pointsize>
-                    </font>
-                   </property>
-                   <property name="toolTip">
-                    <string>Console output of the program (print messages and errors) since it started, shown live; the terminal still gets the same text. Also appended to LiveProcess_YYYY-MM-DD.txt in the data folder (one file per day, everything kept). The box keeps the latest 1000 lines.</string>
-                   </property>
-                   <property name="readOnly">
-                    <bool>true</bool>
-                   </property>
-                   <property name="maximumBlockCount">
-                    <number>1000</number>
-                   </property>
-                   <property name="undoRedoEnabled">
-                    <bool>false</bool>
-                   </property>
-                  </widget>
-                 </item>
-                </layout>
-               </widget>
-              </widget></item>
+      </item>
      </layout>
     </item>
    </layout>
