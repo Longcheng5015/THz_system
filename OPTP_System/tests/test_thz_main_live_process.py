@@ -1,4 +1,4 @@
-"""THz Emission ThorlabsStage v1.1 / PIStage v2.1: Live Process on the main measurement page, compact Scan tab.
+"""THz Emission ThorlabsStage v1.1 / v1.2 / PIStage v2.1: Live Process on the main measurement page, compact Scan tab.
 
 Checks on the real GUI (native Qt platform with the window kept off screen, so sizes use the real fonts;
 no hardware; settings and data in a temporary folder that is removed at the end):
@@ -20,10 +20,13 @@ no hardware; settings and data in a temporary folder that is removed at the end)
 - every `self.ui.<name>` the program uses exists in the window.
 When the PI driver (pipython) is not installed, an import-only stand-in is used; no stage is opened.
 
-    python OPTP_System/tests/test_thz_main_live_process.py [path to the GUI .py, default ThorlabsStage v1.1]
+    python OPTP_System/tests/test_thz_main_live_process.py [path to the GUI .py, default ThorlabsStage v1.2]
 
 On ThorlabsStage v1.0 / PIStage v2.0 (Live Process on the second tab) the layout and readout checks fail; on the first
-v1.1 layout (Live Process across the full width at the bottom) the realtime chart heights fail.
+v1.1 layout (Live Process across the full width at the bottom) the realtime chart heights fail. With PySide6 6.11 (conda
+env opto_test) ThorlabsStage v1.1 and PIStage v2.1 fail the level bottom edges (Live Process 2 px higher) and the
+126 px realtime charts at 1920 x 1032 (122 px): their fixed height caps were measured with PySide6 6.10, whose controls
+are smaller; ThorlabsStage v1.2 takes these caps from the contents and passes with both.
 """
 import os
 import re
@@ -44,7 +47,7 @@ if importlib.util.find_spec('pipython') is None:  # PI driver not installed: an 
 os.environ.setdefault('PYQTGRAPH_QT_LIB', 'PySide6')  # the program is PySide6; with PyQt6 also installed pyqtgraph would load PyQt6 first
 ROOT = Path(__file__).resolve().parents[2]
 SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
-       else ROOT / 'THz_emission_system/THz_emission_system_ThorlabsStage_v1.1.py')
+       else ROOT / 'THz_emission_system/THz_emission_system_ThorlabsStage_v1.2.py')
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
 ns = {'__file__': str(SRC), '__name__': 'thz_main_live_process_test'}
