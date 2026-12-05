@@ -1,10 +1,12 @@
-"""THz Emission ThorlabsStage v1.1 / v1.2 / PIStage v2.1: Live Process on the main measurement page, compact Scan tab.
+"""THz Emission ThorlabsStage v1.1 / v1.2 / v1.3 / PIStage v2.1: Live Process on the main measurement page, compact Scan tab.
 
 Checks on the real GUI (native Qt platform with the window kept off screen, so sizes use the real fonts;
 no hardware; settings and data in a temporary folder that is removed at the end):
 - the title is kept at 18 pt and the window title carries the version of the file;
 - Live Process sits below the six plots of the right-hand column, in a vertical splitter with them (the divider can be
   dragged), visible on both tabs, 8 lines when the window opens; ScanLog alone in its column of the second tab;
+- after many print() lines (each writes its line break separately) Live Process shows the newest lines down to its
+  bottom line, with no empty line below the newest one (from v1.2: the last line break is held back until more text comes);
 - every chart is at least as high as listed in MIN_H, at the size the window opens at and at 1920 x 1032: the Lockin 1/2
   realtime charts 96 px (their minimum in this layout), the polarisation chart 150 px (lowered from
   165 / 178 in v1.0 so that Live Process shows two more lines), the six right-hand plots at least this layout's measured
@@ -16,17 +18,20 @@ no hardware; settings and data in a temporary folder that is removed at the end)
   Process, and the tops of General Config and Rot3 are level;
 - the scan progress readouts (Scan, Step, No., Pos.) are read-only boxes without arrows and with a grey background
   (an input box stays white), the program can still set them, typing does not change them, and each label sits
-  directly above its own box (two lines, as in v1.0);
+  directly above its own box (two lines, as in v1.0); from ThorlabsStage v1.3 the two Rot3 readouts (Curr.NO,
+  Curr. Pos.) sit directly right of their labels, on one line;
 - every `self.ui.<name>` the program uses exists in the window.
 When the PI driver (pipython) is not installed, an import-only stand-in is used; no stage is opened.
 
-    python OPTP_System/tests/test_thz_main_live_process.py [path to the GUI .py, default ThorlabsStage v1.2]
+    python OPTP_System/tests/test_thz_main_live_process.py [path to the GUI .py, default ThorlabsStage v1.3]
 
 On ThorlabsStage v1.0 / PIStage v2.0 (Live Process on the second tab) the layout and readout checks fail; on the first
 v1.1 layout (Live Process across the full width at the bottom) the realtime chart heights fail. With PySide6 6.11 (conda
 env opto_test) ThorlabsStage v1.1 and PIStage v2.1 fail the level bottom edges (Live Process 2 px higher) and the
 126 px realtime charts at 1920 x 1032 (122 px): their fixed height caps were measured with PySide6 6.10, whose controls
-are smaller; ThorlabsStage v1.2 takes these caps from the contents and passes with both.
+are smaller; ThorlabsStage v1.2 takes these caps from the contents and passes with both. ThorlabsStage v1.1, PIStage
+v2.1 and v1.2 as first committed (4d31041) leave the bottom line of Live Process empty after print() (7 of its 8 lines
+show text) and fail the print() check.
 """
 import os
 import re
@@ -47,13 +52,14 @@ if importlib.util.find_spec('pipython') is None:  # PI driver not installed: an 
 os.environ.setdefault('PYQTGRAPH_QT_LIB', 'PySide6')  # the program is PySide6; with PyQt6 also installed pyqtgraph would load PyQt6 first
 ROOT = Path(__file__).resolve().parents[2]
 SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
-       else ROOT / 'THz_emission_system/THz_emission_system_ThorlabsStage_v1.2.py')
+       else ROOT / 'THz_emission_system/THz_emission_system_ThorlabsStage_v1.3.py')
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
 ns = {'__file__': str(SRC), '__name__': 'thz_main_live_process_test'}
 exec(compile(source[:source.rindex('app = QApplication()')], str(SRC), 'exec'), ns)
 
 from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtGui import QTextCursor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QAbstractSpinBox, QApplication, QGridLayout, QLabel, QMessageBox, QSplitter
 
@@ -187,6 +193,21 @@ for name, size in (('opening', None), ('1920x1032', (1920, 1032))):   # as opene
               ok, f'now (top, rows, gaps, bottom) {rows}, when opened {opening_rows}')
 report(f'  minimum window size {ui.minimumSizeHint().width()}x{ui.minimumSizeHint().height()}')
 
+# ---- Live Process after print(): the newest lines fill the box, no empty line below the newest ----
+for i in range(30):
+    m.mirror_console_text(f'LP_LINE {i:02d}')   # what print() writes: the text ...
+    m.mirror_console_text('\n')                 # ... then the line break, as a separate write
+app.processEvents()
+shown_lines, block = [], box.document().firstBlock()
+while block.isValid():
+    r = box.cursorRect(QTextCursor(block))
+    if r.top() >= 0 and r.bottom() < box.viewport().height():   # the whole line is in view
+        shown_lines.append(block.text())
+    block = block.next()
+n = len(shown_lines)
+check(f'Live Process after 30 print() lines: the newest {n} fill the box down to its bottom line, no empty line',
+      n >= 8 and shown_lines == [f'LP_LINE {i:02d}' for i in range(30 - n, 30)], shown_lines)
+
 # ---- readouts ----
 READOUTS = ['stage1CurrScan', 'stage1CurrStep', 'stage1CurrStepNO', 'stage1CurrPos',
             'stage2CurrScan', 'stage2CurrStep', 'stage2CurrStepNO', 'stage2CurrPos',
@@ -219,15 +240,23 @@ QTest.keyClick(ui.stage1CurrScan, Qt.Key_Up)
 check('the program sets a readout; typing or the arrow key does not change it',
       set_ok and ui.stage1CurrScan.value() == 3, f'{ui.stage1CurrPos.value()}, {ui.stage1CurrScan.value()}')
 
+# from ThorlabsStage v1.3 the Rot3 readouts are on one line, right of their labels (Rot3 has no Rep. Scan)
+ROT3_ONE_LINE = ('rotary3CurrStepNO', 'rot3CurrPos') if 'ThorlabsStage' in SRC.name and float(version) >= 1.3 else ()
 far = []
 for n, w in zip(READOUTS, boxes):
     group, wtl = w.parentWidget(), w.mapTo(w.parentWidget(), QPoint())
-    labels = [lab for lab in group.findChildren(QLabel) if lab.isVisible() and lab.parentWidget() is group
-              and 0 <= wtl.y() - (lab.mapTo(group, QPoint()).y() + lab.height()) <= 8
-              and lab.mapTo(group, QPoint()).x() < wtl.x() + w.width() and lab.mapTo(group, QPoint()).x() + lab.width() > wtl.x()]
+    if n in ROT3_ONE_LINE:   # directly left of the box, centres within 1 px
+        labels = [lab for lab in group.findChildren(QLabel) if lab.isVisible() and lab.parentWidget() is group
+                  and 0 <= wtl.x() - (lab.mapTo(group, QPoint()).x() + lab.width()) <= 8
+                  and abs(2 * lab.mapTo(group, QPoint()).y() + lab.height() - 2 * wtl.y() - w.height()) <= 2]
+    else:
+        labels = [lab for lab in group.findChildren(QLabel) if lab.isVisible() and lab.parentWidget() is group
+                  and 0 <= wtl.y() - (lab.mapTo(group, QPoint()).y() + lab.height()) <= 8
+                  and lab.mapTo(group, QPoint()).x() < wtl.x() + w.width() and lab.mapTo(group, QPoint()).x() + lab.width() > wtl.x()]
     if len(labels) != 1:
         far.append(n)
-check('each readout label directly above its own box (two lines, as in v1.0)', not far, far)
+check('each readout label directly above its own box (two lines, as in v1.0)'
+      + ('; Rot3 Curr.NO and Curr. Pos. directly left of their box, one line (v1.3)' if ROT3_ONE_LINE else ''), not far, far)
 
 # ---- every self.ui.<name> of the program exists ----
 names = sorted(set(re.findall(r'self\.ui\.([A-Za-z_]\w*)', source)))

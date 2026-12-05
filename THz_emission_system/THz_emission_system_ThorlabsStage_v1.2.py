@@ -2501,6 +2501,7 @@ class moSys:
         self._console_file = None
         self._console_file_path = None
         self._console_pending = []  # text printed before the data folder is set
+        self._console_newline_held = False  # the box's last line break, shown when more text comes
         self._console_session = f"Session started {datetime.now():%Y-%m-%d %H:%M:%S} - {self.ui.windowTitle()}"
         self._console_terminal = sys.stderr  # file-write warnings go here directly, never through print()
         self._console_streams = []
@@ -2569,6 +2570,15 @@ class moSys:
     @Slot(str)
     def append_console_text(self, text: str):
         # This slot runs on the GUI thread; print() may originate in any thread.
+        # A line break at the end is held back until more text comes: otherwise the box ends in an empty
+        # line, which the scroll keeps in view at the bottom (one of the 8 lines wasted). The file keeps it.
+        if self._console_newline_held:
+            text = '\n' + text
+        self._console_newline_held = text.endswith('\n')
+        if self._console_newline_held:
+            text = text[:-1]
+        if not text:
+            return
         edit = self.ui.scanProgressText
         cursor = edit.textCursor()
         cursor.movePosition(QTextCursor.End)

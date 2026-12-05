@@ -611,3 +611,85 @@ This document records the overall development and debugging history for the THz 
   - With the path of v1.2: `test_thz_thorlabs_stage1.py` 18/18, `test_thz_v19_point_io.py` 44/44, `test_realtime_reader.py thz` 27/27, `test_rotary_coupling.py thz` 20/20, `test_v43_live_process_file.py` passes (10 checks), `test_v43_itc_ethernet.py` part 1 passes (2 checks); its part 2 (the real Mercury iTC at 192.168.50.100) was not run: a wrapper refused that address, so no instrument was contacted. The other THz tests (`test_system_sync.py`, `test_lockin_controls.py`, `test_scan_config.py`, `test_ui_screenshot.py`, `test_pump_power.py`) load fixed older versions and take no path.
   - Text: every label, the longest Sensitivity and TimeConst items, "10000" (Wait), "10.00" (X), "-360.00°" (Phase), "-1.2345e-05" (readout) and both button texts are drawn in full when the window opens, at its minimum size and at 1920 x 1032 (rendered).
   - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader. No real instruments were operated: the LEDs still have to be seen with the SR830s connected.
+
+### ThorlabsStage v1.2 - Live Process: no empty line below the newest line (in place)
+- Date: 2026-12-05
+- Main change: the bottom line of Live Process stayed empty, so only 7 of its 8 lines showed text (seen on the lab PC: 14 px per line, 7 lines of text, then about 19 px blank). This was not a setting of the box. `print()` writes its text and then the line break as a separate write, the box added both, and so it always ended in an empty line; the cursor sits on that line, and the scroll to the cursor (`ensureCursorVisible()`) kept it in view at the bottom. `append_console_text()` now holds the last line break back (`_console_newline_held`, set in `start_console_mirror()`) and puts it in front of the next text, so the newest line is the bottom line of the box. Only the box changes: the terminal and `LiveProcess_YYYY-MM-DD.txt` get the text as before, line breaks included. The .ui is unchanged.
+- Details: measured with opto_test (native Qt platform, window off screen) after 30 lines written as `print()` writes them: box 122 px (text area 118 px), 14 px per line, document margin 4 px. Lines fully in view before: 23-29 and an empty line; after: 22-29. Both leave 6 px free below the last line, less than a line, so the box cannot show more without being made higher. The other systems with the same Live Process code (PIStage v2.1, OPTP v4.6, MO v3.2, OPTP Imaging v2.3) are unchanged.
+- Verification:
+  - `test_thz_main_live_process.py` gets one check: after 30 lines written as `print()` writes them (the text, then the line break separately), the lines fully in view are the newest ones, at least 8, without an empty line.
+  - With opto_test, v1.2 passes 18/18. ThorlabsStage v1.1 and PIStage v2.1 fail the new check (bottom line empty) and the three layout checks above, 14/18.
+  - With the path of v1.2:
+    - `test_v43_live_process_file.py` passes (10 checks; the box shows the same text as the file, and partial lines are joined).
+    - `test_thz_lockin_leds.py` 19/19
+    - `test_thz_thorlabs_stage1.py` 18/18
+    - `test_thz_v19_point_io.py` 44/44
+    - `test_realtime_reader.py thz` 27/27
+  - CRLF kept.
+
+### ThorlabsStage v1.3 - F. Min / F. Max during a scan; Rot3 on one line; square "..." button; Mercury iTC box on the plot columns
+- Date: 2026-12-05
+- Main change: new version `THz_emission_system_ThorlabsStage_v1.3.py` / `.ui`, copied from ThorlabsStage v1.2 (including the Live Process fix above). Window title "... v1.3", recipe application version "ThorlabsStage 1.3"; settings and data folder as in v1.2.
+- Details:
+  - F. Min / F. Max (`fdsDispMin` / `fdsDispMax`, General Config):
+    - They only set the x range of the spectrum plot: `update_fds_chart_dispRange()` runs on the GUI thread from `editingFinished`. The scan never reads them, and they are not in the recipe or the data file.
+    - `set_ControlsEnabledDuringScan()` used to disable them with every other spin box. They are now on its list of controls that stay enabled during a scan.
+    - The list alone was not enough. A spin box types into its own QLineEdit child, and the loop disabled every QLineEdit, so the two boxes looked enabled but took no typing (found by the new test). The children of the controls on the list are now skipped as well.
+    - A spectrum that arrives during the scan does not reset the x range (`update_TDS_FDS_chart()` only sets the data), so a typed range stays.
+  - Rot3 repeat scan: nothing to restore, and the scan logic is unchanged.
+    - No version of any system ever had one. The Rot3 box has no repeat control in any .ui of THz Emission (iTC v1.0 to ThorlabsStage v1.2, PIStage), OPTP, MO or OPTP Imaging.
+    - No commit has `ScanRepNO_R3`, `Rot3CurrScan` or a rotary3 repeat in the code; only Rot1 and Rot2 have Rep. Scan.
+  - Rot3 box:
+    - Step NO., Curr.NO and Curr. Pos. are on one line, each label right-aligned directly left of its box. The layouts are `rot3StepNOPair`, `rot3CurrNOPair` and `rot3CurrPosPair` (QHBoxLayout, spacing 4), which were the QVBoxLayouts `verticalLayout_77/78/88`. The boxes are unchanged (48 px).
+    - The line gets the right margin of 6 px that the rows above and below have, so the Curr. Pos. box ends where the manual frame and the Cali. file box end.
+    - The box needs 10 px less height (minimum 209 -> 199 px). The row stays 214 px high, set by General Config.
+    - The three buttons at the bottom (Independent, Auto Cali., Cali. File) are 36 px high (fixed; were 32 / 30 / 30 px), as high as Run / Stop / Exit, with the font 10 -> 11 pt. Their bottom edge is level with that of Close Instr.
+  - Save path "..." button (`browseButton`):
+    - Before, it was in its own column right of the label line and the path box, pushed down by a spacer, at most 24 x 24 px: its top was 3 px above the path box (26 px high), its bottom 2 px above the box's bottom, and it reached 30 px further right than the extra-info box above.
+    - Now the path box and the button share one row (`savePathRow`). `verticalLayout_30` and `horizontalSpacer_11` are removed, and `horizontalLayout_40` loses its stretch `8,1`.
+    - The button's vertical policy is Ignored, so it is exactly as high as the path box. Its width is set to that height in the code (`setFixedWidth(dataSavePath.sizeHint().height())`; the .ui has 26 px, the height with 6.11): 26 x 26 px with PySide6 6.11, 22 x 22 px with 6.10.
+    - The label line above now also runs to the right edge, so the extra-info box ends where the button ends.
+  - Mercury iTC box:
+    - The user's Designer edits of v1.1 are taken over: temperature display `realDispiTC` and heater bar `HeaterBar` at most 120 px wide (heights unchanged), and the display column and the settings share the width 3:5.
+    - With these edits alone the box was still at least 408 px wide, because the bottom row had fixed left margins of 29 / 24 px before Auto PID and Go to T. These became stretchable blanks with no minimum (`autoPIDSpacer`, `iTCgoTSpacer`, size hint 0), which still push the two buttons right when there is room. The box is now at least 355 px wide (6.10: 345 px).
+    - The iTC / polarisation column and the Temperature Scan box therefore share the width evenly, like the plots below. The iTC box and the polarisation chart have the left and right edges of the left plot column, and the Temperature Scan box those of the right one, at every window width from 1601 px. The window opens at 1661 px; v1.2 could not be made narrower than 1604 px.
+    - Below 1601 px, down to the new minimum width of 1551 px, the iTC box is up to 10 px wider than the plot column.
+    - "295.400 K" is 98 px wide in the 16 pt bold font and is shown in full in 120 px, as is "500.000 K".
+  - Sizes measured with opto_test (PySide6 6.11), native Qt platform, window off screen:
+
+    | | v1.2 | v1.3 |
+    | --- | --- | --- |
+    | iTC box / Temperature Scan box, window opened (1661 px wide) | 436 / 334 px | 385 / 385 px |
+    | left / right plot column, window opened | 385 / 385 px | 385 / 385 px |
+    | iTC box / Temperature Scan box, 1920 x 1032 | 471 / 471 px | 471 / 471 px |
+    | iTC box, minimum width | 408 px | 355 px |
+    | temperature display and heater bar, opened / 1920 x 1032 | 209 / 244 px | 120 / 120 px |
+    | minimum window | 1604 x 994 | 1551 x 994 |
+    | "..." button | 24 x 24, own column, 3 px above the path box | 26 x 26, in the path box's row |
+    | Rot3 minimum height | 209 px | 199 px |
+    | Rot3 buttons | 32 / 30 / 30 px, 10 pt | 36 px, 11 pt |
+  - The .ui was written by a script from the v1.2 .ui, with exact replacements (each must match once), in Designer's indentation. CRLF kept.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data):
+  - New `OPTP_System/tests/test_thz_v13_layout.py` 18/18; also 18/18 with the PySide6 6.10 Python. It checks:
+    - during a scan (the real `runScan()` and scan thread, with a worker that sends a spectrum and waits): F. Min / F. Max enabled while start position, step, save name, scan mode, Run, Conn. Instr. and "..." are disabled;
+    - F. Max typed during the scan (Enter) sets the spectrum plot to 0.1 - 5 THz, and the next spectrum keeps that range; after the scan every input is enabled again;
+    - when the window opens, at its minimum size and at 1920 x 1032: the "..." button square, on the path box's row, ending with the extra-info box; Rot3's one-line row, each label left of its box, ending with the manual frame and the Cali. file box; the Rot3 buttons 36 px and 11 pt, with their text fitting and their bottom level with Close Instr.;
+    - when the window opens, at 1920 x 1032 and back at the opening size: the iTC box and the polarisation chart on the left plot column, the Temperature Scan box on the right one, heights 178 / 150 / 334 px;
+    - no repeat control in Rot3; temperature display and heater bar at most 120 px, as wide as each other, left edges level; "295.400 K" and "500.000 K" shown in full.
+  - The new test's results on other code:
+    - v1.2 passes 4/18: the scan-end, 1920 x 1032 alignment, Rot3 and "500.000 K" checks, which v1.2 already met.
+    - v1.3 without the line that skips the spin boxes' children fails the typing check (17/18).
+    - v1.3 without the `setFixedWidth()` line fails the "..." checks with 6.10 (26 x 22 px, 15/18).
+  - `test_thz_main_live_process.py`:
+    - Its default path is now v1.3.
+    - Its readout label check expects the two Rot3 readouts (Curr.NO, Curr. Pos.) directly right of their labels from ThorlabsStage v1.3 (centres within 1 px); the other readouts and the earlier versions are checked as before.
+    - Results: v1.3 18/18, v1.2 18/18; v1.1 and PIStage v2.1 14/18, the same checks failing as before.
+  - With the path of v1.3:
+    - `test_thz_lockin_leds.py` 19/19
+    - `test_thz_thorlabs_stage1.py` 18/18
+    - `test_thz_v19_point_io.py` 44/44
+    - `test_realtime_reader.py thz` 27/27
+    - `test_rotary_coupling.py thz` 20/20
+    - `test_v43_live_process_file.py` passes (10 checks)
+  - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader.
+  - Not checked: real instruments, and opening and saving the .ui in Designer.
