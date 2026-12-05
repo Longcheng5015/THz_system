@@ -1,5 +1,6 @@
 """THz Emission ThorlabsStage v1.3: F. Min / F. Max usable during a scan; the save path button; Rot3 on one line;
-the Mercury iTC box aligned with the plots below it.
+the Mercury iTC box aligned with the plots below it; darker button outlines; Run / Stop / Exit level with Close Instr.;
+narrower jog arrows.
 
 Checks on the real GUI (native Qt platform with the window kept off screen, so sizes use the real fonts; no hardware;
 settings and data in a temporary folder that is removed at the end):
@@ -10,18 +11,25 @@ settings and data in a temporary folder that is removed at the end):
 - General Config: the "..." button is square, as high as the save path box, on its line (same top and bottom), right
   of it, and ends where the extra-info box above it ends;
 - Rot3: Step NO., Curr.NO and Curr. Pos. on one line, each label directly left of its box (centres within 1 px); that
-  line ends where the manual frame and the Cali. file box end; Rot3 has no repeat control (no earlier version had
-  one); the three buttons at the bottom are as high as Run (36 px), 11 pt, their text fits, and their bottom edge is
-  level with that of Close Instr.;
+  line starts where the Cali. file box starts (the "Step NO." text at its left edge) and ends where the manual frame
+  and the Cali. file box end, with even gaps between the three pairs (within 1 px); Rot3 has no repeat control (no
+  earlier version had one); the three buttons at the bottom are as high as Run (36 px), 11 pt, their text fits, as
+  wide as each other (within 1 px), together as wide as the Cali. file box (same left and right edge);
+- the bottom edges of the Rot3 buttons, Run, Stop, Exit and Close Instr. level; Run / Stop / Exit 36 px high;
+- the jog rows of Stage1, Stage2 and Rot1-3: both arrows 30 px wide, the left arrow starting where the position box
+  below starts, the right arrow ending where Move to ends, the step box between them;
 - Mercury iTC: the box and the polarisation chart below it have the left and right edges of the left plot column, the
   Temperature Scan box those of the right plot column, when the window opens, at 1920 x 1032 and back at the opening
   size; heights unchanged (iTC 178, polarisation chart 150, Temperature Scan 334 px); the temperature display and the
-  heater bar at most 120 px wide, as wide as each other, left edges level; "500.000 K" is shown in full.
-The save path and Rot3 checks run when the window opens, at its minimum size and at 1920 x 1032.
+  heater bar at most 120 px wide, as wide as each other, left edges level; "500.000 K" is shown in full;
+- button outlines (Windows 11 style only, otherwise reported as skipped): Run and a jog arrow button have a grey outline
+  of at most 170 (the style alone: 231-235), a disabled button a lighter one (195-220); pressed, Run keeps the style
+  sheet's orange look (no grey outline drawn over it).
+The save path, Rot3, bottom edge and jog row checks run when the window opens, at its minimum size and at 1920 x 1032.
 
     python OPTP_System/tests/test_thz_v13_layout.py [path to the GUI .py, default ThorlabsStage v1.3]
 
-On ThorlabsStage v1.2 the scan, save path, Rot3 and iTC alignment checks fail.
+On ThorlabsStage v1.2 the scan, save path, Rot3, iTC alignment and button outline checks fail.
 """
 import os
 import re
@@ -161,6 +169,11 @@ LOOP = [('opening', None), ('minimum', 'min'), ('1920x1032', (1920, 1032)), ('ba
 opening_size = (ui.width(), ui.height())
 ROT3_PAIRS = (('label_54', 'rotary3StepNO'), ('label_55', 'rotary3CurrStepNO'), ('label_56', 'rot3CurrPos'))
 ROT3_BUTTONS = ('Rot_stages_couple', 'pol_cali_mode', 'load_cali_file')
+JOG_ROWS = (('stage1JogL', 'stage1JogStep', 'stage1JogR', 'stage1SetPos', 'stage1MoveTo'),
+            ('stage2JogL', 'stage2JogStep', 'stage2JogR', 'stage2SetPos', 'stage2MoveTo'),
+            ('rot1JogL', 'rotary1JogStep', 'rot1JogR', 'rot1SetPos', 'rot1MoveTo'),
+            ('rot2JogL', 'rotary2JogStep', 'rot2JogR', 'rot2SetPos', 'rot2MoveTo'),
+            ('rot3JogL', 'rotary3JogStep', 'rot3JogR', 'rot3SetPos', 'rot3MoveTo'))
 for name, size in LOOP:
     if size == 'min':
         size = (ui.minimumSizeHint().width(), ui.minimumSizeHint().height())
@@ -184,19 +197,42 @@ for name, size in LOOP:
             if not (0 <= gap <= 8 and centres <= 1 and text_fits):
                 bad.append(f'{label}/{box}: gap {gap}, centres {centres}, label text fits {text_fits}')
         tops = {rect(getattr(ui, box))[1] for _, box in ROT3_PAIRS}
-        ends = (rect(ui.rot3CurrPos)[2], rect(ui.rotary3Manual)[2], rect(ui.cali_file_path)[2])
-        check(f'{where}: Rot3 Step NO. / Curr.NO / Curr. Pos. on one line, label left of its box; the line ends with '
-              f'the manual frame and the Cali. file box {ends}',
-              not bad and len(tops) == 1 and len(set(ends)) == 1, f'{bad}, box tops {tops}')
+        cali = rect(ui.cali_file_path)
+        ends = (rect(ui.rot3CurrPos)[2], rect(ui.rotary3Manual)[2], cali[2])
+        starts = (rect(ui.label_54)[0], cali[0])
+        text_at_start = ui.label_54.width() == ui.label_54.sizeHint().width()  # right-aligned text: no blank before it
+        gaps = (rect(ui.label_55)[0] - rect(ui.rotary3StepNO)[2], rect(ui.label_56)[0] - rect(ui.rotary3CurrStepNO)[2])
+        check(f'{where}: Rot3 Step NO. / Curr.NO / Curr. Pos. on one line, label left of its box; the line starts with '
+              f'the Cali. file box {starts} and ends with it and the manual frame {ends}; gaps between the pairs {gaps}',
+              not bad and len(tops) == 1 and len(set(ends)) == 1 and starts[0] == starts[1] and text_at_start
+              and abs(gaps[0] - gaps[1]) <= 1, f'{bad}, box tops {tops}, "Step NO." text at the start {text_at_start}')
 
         buttons = [getattr(ui, n) for n in ROT3_BUTTONS]
         heights = [w.height() for w in buttons]
         fits = [w.fontMetrics().horizontalAdvance(w.text()) + 12 <= w.width() for w in buttons]
-        bottoms = {rect(w)[3] for w in buttons} | {rect(ui.closeInstr)[3]}
+        widths = [w.width() for w in buttons]
+        span = (rect(buttons[0])[0], rect(buttons[-1])[2])
         check(f'{where}: Rot3 buttons {heights} px as high as Run ({ui.runButton.height()}), '
-              f'{[w.font().pointSize() for w in buttons]} pt, text fits, bottom level with Close Instr.',
+              f'{[w.font().pointSize() for w in buttons]} pt, text fits, widths {widths}, from {span[0]} to {span[1]} '
+              f'like the Cali. file box',
               heights == [ui.runButton.height()] * 3 == [36] * 3 and all(w.font().pointSize() == 11 for w in buttons)
-              and all(fits) and len(bottoms) == 1, f'fits {fits}, bottoms {sorted(bottoms)}')
+              and all(fits) and max(widths) - min(widths) <= 1 and span == (cali[0], cali[2]), f'fits {fits}')
+
+        run_stop_exit = [ui.runButton, ui.stopButton, ui.exitApp]
+        bottoms = {n: rect(getattr(ui, n))[3] for n in ROT3_BUTTONS + ('runButton', 'stopButton', 'exitApp', 'closeInstr')}
+        check(f'{where}: bottom edges of the Rot3 buttons, Run, Stop, Exit and Close Instr. level '
+              f'({sorted(set(bottoms.values()))}); Run / Stop / Exit {[w.height() for w in run_stop_exit]} px high',
+              len(set(bottoms.values())) == 1 and all(w.height() == 36 for w in run_stop_exit), bottoms)
+
+        bad = []
+        for row in JOG_ROWS:
+            left, step, right, pos, move = (rect(getattr(ui, n)) for n in row)
+            if not (left[2] - left[0] == right[2] - right[0] == 30 and left[0] == pos[0] and right[2] == move[2]
+                    and left[2] < step[0] and step[2] < right[0]):
+                bad.append(f'{row[0][:-4]}: arrows {left[2] - left[0]}/{right[2] - right[0]} px, row {left[0]}-{right[2]}, '
+                           f'Move to row {pos[0]}-{move[2]}')
+        check(f'{where}: jog arrows of Stage1, Stage2 and Rot1-3 30 px wide; each jog row starts and ends with its '
+              f'Move to row', not bad, bad)
 
     if name != 'minimum':
         e = {n: rect(getattr(ui, n)) for n in ('groupBox', 'polChart', 'groupBox_2', 'lockin1XChart', 'lockin1YChart')}
@@ -234,6 +270,27 @@ for text in ('295.400 K', '500.000 K'):
                   and ui.realDispiTC.cursorPositionAt(QPoint(ui.realDispiTC.width() - 3, mid)) == len(text))
 ui.realDispiTC.setText(shown)
 check('the temperature display shows "295.400 K" and "500.000 K" in full', all(full.values()), full)
+
+# ---- button outlines ----
+edge_style = ns.get('ButtonEdgeStyle')
+if app.style().name() == 'windows11' or (edge_style and isinstance(app.style(), edge_style)):
+    def edge(w, x):
+        """Colour of the button's outline at the middle of its left side (x = the style's outline column)."""
+        app.processEvents()
+        return w.grab().toImage().pixelColor(x, w.height() // 2).getRgb()[:3]
+    run, jog = edge(ui.runButton, 2), edge(ui.stage1JogL, 1)
+    ui.stopButton.setEnabled(False)
+    disabled = edge(ui.stopButton, 2)
+    ui.stopButton.setEnabled(True)
+    ui.runButton.setDown(True)
+    pressed = edge(ui.runButton, 2)
+    ui.runButton.setDown(False)
+    grey = lambda c, lo, hi: len(set(c)) == 1 and lo <= c[0] <= hi
+    check(f'button outlines: Run {run}, jog arrow {jog} darker grey; disabled Stop {disabled} lighter; pressed Run '
+          f'{pressed} orange from the style sheet',
+          grey(run, 0, 170) and grey(jog, 0, 170) and grey(disabled, 195, 220) and pressed[0] - pressed[2] > 60)
+else:
+    report(f'SKIP button outlines: the style is {app.style().name()!r}, not Windows 11')
 
 m.stop_console_mirror()
 ui.close()

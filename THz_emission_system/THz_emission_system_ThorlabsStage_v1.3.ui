@@ -3452,13 +3452,13 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>0</width>
+                                <width>30</width>
                                 <height>0</height>
                                </size>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>16777215</width>
+                                <width>30</width>
                                 <height>16777215</height>
                                </size>
                               </property>
@@ -3517,13 +3517,13 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>0</width>
+                                <width>30</width>
                                 <height>0</height>
                                </size>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>16777215</width>
+                                <width>30</width>
                                 <height>16777215</height>
                                </size>
                               </property>
@@ -4390,13 +4390,13 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>0</width>
+                                <width>30</width>
                                 <height>0</height>
                                </size>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>16777215</width>
+                                <width>30</width>
                                 <height>16777215</height>
                                </size>
                               </property>
@@ -4452,13 +4452,13 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>0</width>
+                                <width>30</width>
                                 <height>0</height>
                                </size>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>16777215</width>
+                                <width>30</width>
                                 <height>16777215</height>
                                </size>
                               </property>
@@ -5380,6 +5380,9 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                             <property name="spacing">
                              <number>2</number>
                             </property>
+                            <property name="leftMargin">
+                             <number>12</number>
+                            </property>
                             <item>
                              <widget class="QToolButton" name="rot1JogL">
                               <property name="sizePolicy">
@@ -5390,13 +5393,13 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>32</width>
+                                <width>30</width>
                                 <height>0</height>
                                </size>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>16777215</width>
+                                <width>30</width>
                                 <height>24</height>
                                </size>
                               </property>
@@ -5424,7 +5427,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>50</width>
+                                <width>16777215</width>
                                 <height>24</height>
                                </size>
                               </property>
@@ -5455,13 +5458,13 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>32</width>
+                                <width>30</width>
                                 <height>0</height>
                                </size>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>16777215</width>
+                                <width>30</width>
                                 <height>24</height>
                                </size>
                               </property>
@@ -6044,8 +6047,14 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>32</width>
+                                <width>30</width>
                                 <height>0</height>
+                               </size>
+                              </property>
+                              <property name="maximumSize">
+                               <size>
+                                <width>30</width>
+                                <height>16777215</height>
                                </size>
                               </property>
                               <property name="text">
@@ -6069,7 +6078,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>50</width>
+                                <width>16777215</width>
                                 <height>24</height>
                                </size>
                               </property>
@@ -6100,8 +6109,14 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>32</width>
+                                <width>30</width>
                                 <height>0</height>
+                               </size>
+                              </property>
+                              <property name="maximumSize">
+                               <size>
+                                <width>30</width>
+                                <height>16777215</height>
                                </size>
                               </property>
                               <property name="text">
@@ -6697,8 +6712,14 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>32</width>
+                                <width>30</width>
                                 <height>0</height>
+                               </size>
+                              </property>
+                              <property name="maximumSize">
+                               <size>
+                                <width>30</width>
+                                <height>16777215</height>
                                </size>
                               </property>
                               <property name="text">
@@ -6722,7 +6743,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="maximumSize">
                                <size>
-                                <width>50</width>
+                                <width>16777215</width>
                                 <height>24</height>
                                </size>
                               </property>
@@ -6753,8 +6774,14 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                               </property>
                               <property name="minimumSize">
                                <size>
-                                <width>32</width>
+                                <width>30</width>
                                 <height>0</height>
+                               </size>
+                              </property>
+                              <property name="maximumSize">
+                               <size>
+                                <width>30</width>
+                                <height>16777215</height>
                                </size>
                               </property>
                               <property name="text">
@@ -6837,7 +6864,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                      <item>
                       <layout class="QHBoxLayout" name="horizontalLayout_35">
                        <property name="leftMargin">
-                        <number>12</number>
+                        <number>6</number>
                        </property>
                        <property name="rightMargin">
                         <number>6</number>
@@ -6850,7 +6877,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          <item>
                           <widget class="QLabel" name="label_54">
                            <property name="sizePolicy">
-                            <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                            <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
                             </sizepolicy>
@@ -6894,6 +6921,19 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
+                        <spacer name="rot3NOGap1">
+                         <property name="orientation">
+                          <enum>Qt::Orientation::Horizontal</enum>
+                         </property>
+                         <property name="sizeHint" stdset="0">
+                          <size>
+                           <width>0</width>
+                           <height>20</height>
+                          </size>
+                         </property>
+                        </spacer>
+                       </item>
+                       <item>
                         <layout class="QHBoxLayout" name="rot3CurrNOPair">
                          <property name="spacing">
                           <number>4</number>
@@ -6901,7 +6941,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          <item>
                           <widget class="QLabel" name="label_55">
                            <property name="sizePolicy">
-                            <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                            <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
                             </sizepolicy>
@@ -6948,6 +6988,19 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </layout>
                        </item>
                        <item>
+                        <spacer name="rot3NOGap2">
+                         <property name="orientation">
+                          <enum>Qt::Orientation::Horizontal</enum>
+                         </property>
+                         <property name="sizeHint" stdset="0">
+                          <size>
+                           <width>0</width>
+                           <height>20</height>
+                          </size>
+                         </property>
+                        </spacer>
+                       </item>
+                       <item>
                         <layout class="QHBoxLayout" name="rot3CurrPosPair">
                          <property name="spacing">
                           <number>4</number>
@@ -6955,7 +7008,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                          <item>
                           <widget class="QLabel" name="label_56">
                            <property name="sizePolicy">
-                            <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+                            <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
                              <horstretch>0</horstretch>
                              <verstretch>0</verstretch>
                             </sizepolicy>
@@ -7037,7 +7090,7 @@ A connected flip mount is required.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                         </widget>
                        </item>
                        <item>
-                        <layout class="QHBoxLayout" name="horizontalLayout_38">
+                        <layout class="QHBoxLayout" name="horizontalLayout_38" stretch="1,1,1">
                          <item>
                           <widget class="QPushButton" name="Rot_stages_couple">
                            <property name="sizePolicy">
@@ -7163,22 +7216,6 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                             <string>clickable_button</string>
                            </property>
                           </widget>
-                         </item>
-                         <item>
-                          <spacer name="horizontalSpacer_12">
-                           <property name="orientation">
-                            <enum>Qt::Orientation::Horizontal</enum>
-                           </property>
-                           <property name="sizeType">
-                            <enum>QSizePolicy::Policy::Minimum</enum>
-                           </property>
-                           <property name="sizeHint" stdset="0">
-                            <size>
-                             <width>33</width>
-                             <height>20</height>
-                            </size>
-                           </property>
-                          </spacer>
                          </item>
                         </layout>
                        </item>
@@ -7605,16 +7642,19 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                        <property name="spacing">
                         <number>3</number>
                        </property>
-                       <property name="topMargin">
-                        <number>12</number>
-                       </property>
-                       <item>
+                       <item alignment="Qt::AlignmentFlag::AlignBottom">
                         <widget class="QPushButton" name="runButton">
                          <property name="sizePolicy">
                           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
                            <horstretch>0</horstretch>
                            <verstretch>0</verstretch>
                           </sizepolicy>
+                         </property>
+                         <property name="minimumSize">
+                          <size>
+                           <width>0</width>
+                           <height>36</height>
+                          </size>
                          </property>
                          <property name="maximumSize">
                           <size>
@@ -7635,13 +7675,19 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                          </property>
                         </widget>
                        </item>
-                       <item>
+                       <item alignment="Qt::AlignmentFlag::AlignBottom">
                         <widget class="QPushButton" name="stopButton">
                          <property name="sizePolicy">
                           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
                            <horstretch>0</horstretch>
                            <verstretch>0</verstretch>
                           </sizepolicy>
+                         </property>
+                         <property name="minimumSize">
+                          <size>
+                           <width>0</width>
+                           <height>36</height>
+                          </size>
                          </property>
                          <property name="maximumSize">
                           <size>
@@ -7662,13 +7708,19 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                          </property>
                         </widget>
                        </item>
-                       <item>
+                       <item alignment="Qt::AlignmentFlag::AlignBottom">
                         <widget class="QPushButton" name="exitApp">
                          <property name="sizePolicy">
                           <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
                            <horstretch>0</horstretch>
                            <verstretch>0</verstretch>
                           </sizepolicy>
+                         </property>
+                         <property name="minimumSize">
+                          <size>
+                           <width>0</width>
+                           <height>36</height>
+                          </size>
                          </property>
                          <property name="maximumSize">
                           <size>

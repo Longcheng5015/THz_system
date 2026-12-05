@@ -693,3 +693,89 @@ This document records the overall development and debugging history for the THz 
     - `test_v43_live_process_file.py` passes (10 checks)
   - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader.
   - Not checked: real instruments, and opening and saving the .ui in Designer.
+
+### ThorlabsStage v1.3 - darker button outlines (in place)
+- Date: 2026-12-05
+- Main change: the push buttons and the jog arrow buttons get a darker grey outline, so their edges stand out from the background. This is a change in place in v1.3 (only the .py changes; the .ui, all sizes and the layout stay as they are).
+- Details:
+  - Cause: with Qt's Windows 11 style (`windows11`, the default on Windows 11 with PySide6 6.10 and 6.11), a push button's outline is a 1 px line only about 12 grey levels darker than the background: 231 on a 243 background, 235 on white. The tool buttons (jog arrows) get 233 / 235. The style takes this colour from its own fixed table and not from the palette, so neither the palette nor a colour setting changes it. A style sheet border would replace the style's whole drawing of the button (fill, hover, size), which is more than this change needs.
+  - New class `ButtonEdgeStyle(QProxyStyle)` before `moSys`:
+    - it lets the Windows 11 style draw everything as before;
+    - after a push button's bevel (`CE_PushButtonBevel`), it draws the outline again, in the same place (2 px in, 4 px corners), in `#A0A0A0` (grey 160);
+    - after a tool button's panel (`PE_PanelButtonTool`), it does the same 1.5 px in with 5 px corners.
+    - Disabled buttons get `#D0D0D0` (208), so a disabled button still looks disabled, for example the controls switched off during a scan.
+  - `moSys.__init__()` installs it on the application before loading the .ui, only when the style is `windows11`. Other styles draw their own, darker outline (Windows 10: `windowsvista`; on this PC 208 on a 240 background) and are left as they are. It applies to every push and tool button of the program, including those in its message boxes and file dialogs.
+  - The style sheet's own looks are drawn without the Windows 11 style, so they are unchanged: the orange pressed look of `clickable_button` / `arrowbutton`, and the orange checked look of `checkable_button` (Realtime, Record, AutoBlock, Independent, ...). No grey outline is drawn over them.
+  - The colour was picked from three candidates rendered side by side: 180 (still faint), 160 and 140 (hard). 160 lies between the readout boxes' border (200) and the black frames of the instrument boxes.
+  - Size and speed (opto_test, PySide6 6.11, native Qt platform, window off screen):
+    - The position and size of all 298 named widgets are the same as before when the window opens (1661 x 994; minimum 1551 x 994).
+    - Drawing goes through Python for every element. A full repaint of the window takes about 69 ms instead of 54 ms (median of 5 x 10), and a single button 0.4 ms instead of 0.2 ms. A full repaint happens on resizing or switching tabs. The plots and readouts that refresh during a scan repaint only themselves and make one or two style calls each.
+  - Not changed: combo boxes, spin boxes and check boxes (the request was the buttons), the other systems and versions, and the dark Windows theme (the lab PC uses the light theme; with the dark one the outline would be the same grey).
+- Verification:
+  - `test_thz_v13_layout.py` gets one check, which needs the Windows 11 style and is otherwise reported as skipped:
+    - the outline of Run and of a jog arrow button is a grey of at most 170 (measured: 160);
+    - a disabled button's outline is 195 - 220 (208);
+    - pressed, Run shows the style sheet's orange (248, 215, 148) where the outline is.
+  - Results: v1.3 19/19, also 19/19 with the PySide6 6.10 Python. v1.2 4/19; its outline check fails with Run 231, jog arrow 233, disabled 224.
+  - With the path of v1.3:
+    - `test_thz_main_live_process.py` 18/18
+    - `test_thz_lockin_leds.py` 19/19
+    - `test_thz_thorlabs_stage1.py` 18/18
+    - `test_thz_v19_point_io.py` 44/44
+    - `test_realtime_reader.py thz` 27/27
+    - `test_rotary_coupling.py thz` 20/20
+    - `test_v43_live_process_file.py` passes
+  - Screenshots of the window and of a zoomed row of buttons: normal, pressed, checked, disabled, jog arrow and "...".
+  - CRLF kept.
+
+### ThorlabsStage v1.3 - Rot3 Step NO. line and buttons across the full width; Run / Stop / Exit level with Close Instr.; narrower jog arrows (in place)
+- Date: 2026-12-05
+- Main change: in place in v1.3, .ui only (no code change):
+  - Rot3's Step NO. line and its three buttons now span exactly the width of the Cali. file box. Before, the line stood right-aligned and the buttons stopped 33 px short.
+  - Run / Stop / Exit now end level with Close Instr.
+  - The jog arrows of the five stages are narrower, and each jog row starts and ends with its Move to row.
+- Details (sizes with opto_test, PySide6 6.11, window opened at 1661 x 994):
+  - Rot3 Step NO. line (`horizontalLayout_35`):
+    - Before: the left margin was 12 px, and the three labels stretched with right-aligned text, so the line began with a blank. The "Step NO." text started at x 67, while the Cali. file box starts at 39.
+    - Now:
+      - The left margin is 6 px, as in the layout of the Cali. file box.
+      - The labels `label_54/55/56` are Fixed, so each is as wide as its text.
+      - Two stretchable blanks with no minimum, `rot3NOGap1` and `rot3NOGap2`, sit between the three pairs.
+    - Result: "Step NO." starts at the left edge of the Cali. file box, and the Curr. Pos. box ends at its right edge, as before. The Curr.NO pair sits between, with even gaps between the pairs: 41 / 41 px at the opening size, 34 / 33 at the minimum, 63 / 62 at 1920 x 1032.
+    - Each label is still directly left of its box (4 px).
+  - Rot3 buttons (`horizontalLayout_38`):
+    - The blank on their right (`horizontalSpacer_12`, 33 px) is removed, and the layout has stretch `1,1,1`.
+    - Independent, Auto Cali. and Cali. File fill the width of the Cali. file box (39 - 419): 125 / 124 / 125 px, where they were 114 / 113 / 114 px and ended at 386.
+    - Height (36 px) and font (11 pt) are unchanged.
+  - Run / Stop / Exit (`horizontalLayout_9`):
+    - Before: the row is 64 px high, set by Conn. Instr. and Close Instr. (32 px each). Below a top margin of 12 px, the three buttons (at most 36 px) were centred in the remaining 52 px, so their bottom edge was 8 px above that of Close Instr. (941 against 949).
+    - Now: the top margin is removed. Each button sits at the bottom of the row (item alignment `AlignBottom`) and has a minimum height of 36 px, equal to its maximum, so the alignment cannot make it lower.
+    - Result: the bottom edges of Run, Stop, Exit, Close Instr. and the three Rot3 buttons are level (949), at every window size.
+  - Jog arrows (`stage1JogL/R`, `stage2JogL/R`, `rot1JogL/R`, `rot2JogL/R`, `rot3JogL/R`):
+    - They were stretchable, 38 - 52 px wide (Stage1 42 / 41, Stage2 39 / 38, Rot1 44 / 44, Rot2 52 / 51, Rot3 46 / 46).
+    - Now they are 30 px wide (minimum and maximum width 30; heights unchanged).
+    - The step box between them takes the rest of the row. The 50 px maximum width of the Rot step boxes (`rotary1/2/3JogStep`) is removed. Step box widths: Stage1 87, Stage2 81, Rot1 66, Rot2 93, Rot3 82 px (were 64 / 64 / 50 / 50 / 50).
+    - Rot1's jog row (`horizontalLayout_19`) gets the 12 px left margin of its Move to row (`horizontalLayout_13`). It began 12 px further left than the position box below it.
+    - Result: in all five frames the left arrow starts where the position box below starts, and the right arrow ends where Move to ends. The frames keep their widths.
+  - Unchanged:
+    - The window size when it opens and its minimum size (1661 x 994, 1551 x 994).
+    - The geometry of every other named widget. All 298 were compared with the state before this change; only the 26 in the rows above moved or changed size (the labels and two boxes of the Step NO. line, the Rot3 buttons, Run / Stop / Exit, the arrows and the step boxes).
+  - The .ui was edited by a script with exact replacements in Designer's format. CRLF kept.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data):
+  - `test_thz_v13_layout.py` changes, each check run when the window opens, at its minimum size and at 1920 x 1032:
+    - The Rot3 line check also requires that the line starts at the Cali. file box with the "Step NO." text at its start, and that the gaps between the pairs are even (within 1 px).
+    - The Rot3 button check requires equal widths (within 1 px) and the Cali. file box's left and right edges. Its bottom-edge part moved into a new check: the Rot3 buttons, Run, Stop, Exit and Close Instr. are level, and Run / Stop / Exit are 36 px high.
+    - New check: the jog arrows of the five stages are 30 px, and each jog row starts and ends with its Move to row.
+  - Results:
+    - v1.3: 25/25, also 25/25 with the PySide6 6.10 Python.
+    - The same program with the .ui from before this change: 13/25. The 12 new or extended checks fail (4 checks x 3 window sizes).
+  - With the path of v1.3:
+    - `test_thz_main_live_process.py` 18/18
+    - `test_thz_lockin_leds.py` 19/19
+    - `test_thz_thorlabs_stage1.py` 18/18
+    - `test_thz_v19_point_io.py` 44/44
+    - `test_realtime_reader.py thz` 27/27
+    - `test_rotary_coupling.py thz` 20/20
+    - `test_v43_live_process_file.py` passes
+  - The .ui parses as XML and loads in QUiLoader.
+  - Not checked: opening and saving the .ui in Designer.

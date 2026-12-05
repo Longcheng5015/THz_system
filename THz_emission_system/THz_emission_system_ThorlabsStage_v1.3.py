@@ -20,11 +20,11 @@ if not getattr(sys, "frozen", False):
 
 # import pyside6 for GUI
 import pyqtgraph as pg
-from PySide6.QtWidgets import QApplication, QMessageBox, QVBoxLayout, QFileDialog, QPushButton, QToolButton, QSpinBox, QDoubleSpinBox, QComboBox, QCheckBox, QLineEdit, QWidget, QWidgetItem, QListWidgetItem, QStyle
+from PySide6.QtWidgets import QApplication, QMessageBox, QVBoxLayout, QFileDialog, QPushButton, QToolButton, QSpinBox, QDoubleSpinBox, QComboBox, QCheckBox, QLineEdit, QWidget, QWidgetItem, QListWidgetItem, QStyle, QProxyStyle
 from PySide6.QtUiTools import QUiLoader
-from PySide6.QtGui import QIcon, QFont, QColor, QPen, QTextCursor
+from PySide6.QtGui import QIcon, QFont, QColor, QPen, QTextCursor, QPainter
 from collections import deque
-from PySide6.QtCore import QObject, QTimer, QThread, Signal, QEventLoop, Slot, Qt, QSettings, QSaveFile, QIODevice, QSignalBlocker
+from PySide6.QtCore import QObject, QTimer, QThread, Signal, QEventLoop, Slot, Qt, QSettings, QSaveFile, QIODevice, QSignalBlocker, QRectF
 from MyWidget import LedIndicator
 
 # import packages needed
@@ -77,6 +77,32 @@ class ConsoleMirrorStream:
     def __getattr__(self, name):
         return getattr(self.terminal, name)
 
+class ButtonEdgeStyle(QProxyStyle):
+    """Windows 11 style with a darker outline on push and tool buttons. That style draws the outline in a fixed
+    colour only a little darker than the background (the palette does not change it), so the buttons hardly stand
+    out. The outline is drawn again, in the same place, in a darker grey; size, fill and hover are the style's own,
+    and the style sheet's pressed / checked look (orange) is drawn without this style, so it stays as it is."""
+    EDGE = QColor('#A0A0A0')
+    EDGE_DISABLED = QColor('#D0D0D0')   # lighter, so a disabled button still looks disabled
+
+    def _draw_edge(self, option, painter, inset, radius):
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(QPen(self.EDGE if option.state & QStyle.State_Enabled else self.EDGE_DISABLED, 1))
+        painter.setBrush(Qt.NoBrush)
+        painter.drawRoundedRect(QRectF(option.rect).adjusted(inset, inset, -inset, -inset), radius, radius)
+        painter.restore()
+
+    def drawControl(self, element, option, painter, widget=None):
+        super().drawControl(element, option, painter, widget)
+        if element == QStyle.CE_PushButtonBevel:
+            self._draw_edge(option, painter, 2.5, 4)     # the style's push button outline: 2 px in, 4 px corners
+
+    def drawPrimitive(self, element, option, painter, widget=None):
+        super().drawPrimitive(element, option, painter, widget)
+        if element == QStyle.PE_PanelButtonTool:         # tool buttons (the jog arrows)
+            self._draw_edge(option, painter, 1.5, 5)
+
 #region Main MO System UI class
 class moSys:
 
@@ -86,6 +112,9 @@ class moSys:
         # register custom widgets used in .ui file as charts
         uiLoader.registerCustomWidget(pg.PlotWidget)
         uiLoader.registerCustomWidget(LedIndicator)
+        app = QApplication.instance()
+        if app.style().name() == 'windows11':  # other styles (Windows 10: windowsvista) draw a visible button outline
+            app.setStyle(ButtonEdgeStyle('windows11'))
         import os
         ui_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'THz_emission_system_ThorlabsStage_v1.3.ui')
         self.ui = uiLoader.load(ui_path)
