@@ -779,3 +779,59 @@ This document records the overall development and debugging history for the THz 
     - `test_v43_live_process_file.py` passes
   - The .ui parses as XML and loads in QUiLoader.
   - Not checked: opening and saving the .ui in Designer.
+
+### PIStage v2.2 - Lock-in LEDs, Rot3 on one line, square "..." button, Mercury iTC box on the plot columns, darker button outlines, Live Process without an empty line, F. Min / F. Max during a scan (from THz Emission ThorlabsStage v1.2 / v1.3)
+- Date: 2026-12-05
+- Main change: new version `THz_emission_system_PIStage_v2.2.py` / `THz_emission_system_PIStage_v2.2.ui`, copied from PIStage v2.1, with the user interface and display changes made on 2026-12-05 in THz Emission ThorlabsStage v1.2 and v1.3 (reasons, alternatives and measurements: `THz_emission_system/THz_emission_dev_log.md`, entries ThorlabsStage v1.2 and v1.3). No scan, instrument, data or file code changed. The window title is "THz Emission Measurement System v2.2" and the recipe application version is "2.2" (only written, never compared). Settings and data folder are unchanged; PIStage v2.1 is unchanged.
+- Details:
+  - .ui. The ThorlabsStage v1.1 -> v1.3 changes were applied by a 3-way merge (`git merge-file`: this system's PIStage v2.1 .ui, ThorlabsStage v1.1 as the base, v1.3 as the other side). The conflicts were resolved by hand, and the result was then checked element by element. For every named widget, layout and spacer and each of its properties, position and parent:
+    - where ThorlabsStage changed the value, the new .ui has ThorlabsStage's new value;
+    - where ThorlabsStage left it alone, the new .ui keeps this system's own value.
+
+    All 234 changes are in, and nothing else changed except what is listed below for this system. The changes:
+    - Lock-in 1/2:
+      - connection LEDs `Lockin1_connect` / `Lockin2_connect` (25 x 25 px) where the 'active' boxes were;
+      - the 'active' boxes in the first column of the settings row, on the line of the Sensitivity box, under a spacer of the label height;
+      - maximum widths: Sensitivity 99, TimeConst 76, Wait 50, readout 99, Auto Zero 80, Realtime 88 px;
+      - both boxes with the same layout;
+      - the height limits of the Lock-in boxes and of Live Process taken from their contents (`SetMaximumSize`), so the Scan tab also fits with PySide6 6.11;
+      - Scan tab row stretch `1000,1,0,1,...`.
+    - Mercury iTC box:
+      - temperature display and heater bar at most 120 px wide; the display column and the settings share the width 3:5;
+      - HeaterLim, HeaterSetPercent and Tolerance at most 60 px;
+      - the fixed left margins of Auto PID and Go to T replaced by stretchable blanks.
+
+      The box's minimum width falls from 408 to 355 px, so the iTC box and the Temperature Scan box can take the widths of the two plot columns below them.
+    - General Config:
+      - the "..." button is square, in the row of the save path box and as high as it;
+      - Run / Stop / Exit sit at the bottom of their row, 36 px high, with their bottom edge level with Close Instr.
+    - Rot3:
+      - Step NO., Curr.NO and Curr. Pos. on one line, from the left to the right edge of the Cali. file box, with even gaps;
+      - the three buttons 36 px high, 11 pt, of equal width across the same span.
+    - Jog arrows of Stage1, Stage2 and Rot1-3 are 30 px wide, and the step box between them takes the rest of the row. Each jog row starts and ends with its Move to row (Rot1's jog row gets the Move to row's 12 px left margin).
+  - .py: the same hunks as ThorlabsStage v1.1 -> v1.3, 68-71 changed lines, applied by a script in which every anchor had to match exactly once:
+    - `ButtonEdgeStyle` (QProxyStyle): with the Windows 11 style, push and tool buttons get a darker grey outline (#A0A0A0; disabled #D0D0D0) drawn over the style's faint one. Sizes, hover and the style sheet's orange pressed / checked look are unchanged. It is installed in `moSys.__init__()` only when the style is `windows11`.
+    - Lock-in LEDs: off at start; on in `connect_lockin()` once the lock-in has answered *IDN?; off in `closeInstruments()` through `close_one(..., 'LockinN_connect')`.
+    - "..." button: width = height of the path box (`setFixedWidth(dataSavePath.sizeHint().height())`), so it is square with PySide6 6.10 too.
+    - Live Process: `append_console_text()` holds the last line break back until more text comes, so the box no longer ends in an empty line. The terminal and the LiveProcess file get the text as before.
+    - F. Min / F. Max stay enabled during a scan.
+      - They only set the x range of the spectrum plot (`update_fds_chart_dispRange()`, GUI thread); the scan never reads them (checked in this file).
+      - They are added to the controls `set_ControlsEnabledDuringScan()` keeps enabled.
+      - The children of those controls are skipped by the disabling loop. Otherwise a spin box's own QLineEdit is disabled and the box takes no typing.
+  - This system: the .ui differs from ThorlabsStage v1.3 only where v2.1 differed from v1.1 (Stage1 on the PI stage); the merge had one conflict, the window title. Window stored and opened at 1661 x 994 (ThorlabsStage's 993 -> 994, the minimum height with PySide6 6.11), minimum 1604 x 994 -> 1551 x 994 (PySide6 6.10: 1503 x 960, "..." 22 x 22 px).
+- Verification (opto_test, PySide6 6.11; native Qt platform with the window off screen; no hardware; temporary settings and data):
+  - With the path of v2.2, v2.1 in brackets:
+    - `test_thz_v13_layout.py` 25/25 (4/25)
+    - `test_thz_lockin_leds.py` 19/19 (0/1: no LEDs)
+    - `test_thz_main_live_process.py` 18/18 (14/18). The test was taught PIStage v2.2's one-line Rot3 row; that condition and its docstring are the only change to it.
+    - `test_thz_v19_point_io.py` 44/44 (44/44)
+    - `test_realtime_reader.py thz` 27/27 (27/27)
+    - `test_rotary_coupling.py thz` 20/20 (20/20)
+    - `test_v43_live_process_file.py` passes (passes)
+  - A scratch probe passes 21/21. It checks:
+    - `set_ControlsEnabledDuringScan(True)`: F. Min / F. Max and their text fields enabled, the other inputs disabled, F. Max typed sets the spectrum range; all enabled again afterwards;
+    - at the opening, minimum and 1920 x 1032 sizes: the "..." button, the Rot3 line and buttons, the level bottom edges, the jog rows, and the iTC / Temperature Scan boxes on the plot columns;
+    - the temperature display texts and the button outlines.
+  - It also loads with the PySide6 6.10 Python.
+  - Python compile passes; CRLF kept; the .ui parses and loads.
+  - Not checked: real instruments (the LEDs still have to be seen with the SR830s connected), opening and saving the .ui in Designer.

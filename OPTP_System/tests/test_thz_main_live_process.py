@@ -1,4 +1,4 @@
-"""THz Emission ThorlabsStage v1.1 / v1.2 / v1.3 / PIStage v2.1: Live Process on the main measurement page, compact Scan tab.
+"""THz Emission ThorlabsStage v1.1 / v1.2 / v1.3 / PIStage v2.1 / v2.2: Live Process on the main measurement page, compact Scan tab.
 
 Checks on the real GUI (native Qt platform with the window kept off screen, so sizes use the real fonts;
 no hardware; settings and data in a temporary folder that is removed at the end):
@@ -18,8 +18,8 @@ no hardware; settings and data in a temporary folder that is removed at the end)
   Process, and the tops of General Config and Rot3 are level;
 - the scan progress readouts (Scan, Step, No., Pos.) are read-only boxes without arrows and with a grey background
   (an input box stays white), the program can still set them, typing does not change them, and each label sits
-  directly above its own box (two lines, as in v1.0); from ThorlabsStage v1.3 the two Rot3 readouts (Curr.NO,
-  Curr. Pos.) sit directly right of their labels, on one line;
+  directly above its own box (two lines, as in v1.0); from ThorlabsStage v1.3 and PIStage v2.2 the two Rot3 readouts
+  (Curr.NO, Curr. Pos.) sit directly right of their labels, on one line;
 - every `self.ui.<name>` the program uses exists in the window.
 When the PI driver (pipython) is not installed, an import-only stand-in is used; no stage is opened.
 
@@ -241,7 +241,8 @@ check('the program sets a readout; typing or the arrow key does not change it',
       set_ok and ui.stage1CurrScan.value() == 3, f'{ui.stage1CurrPos.value()}, {ui.stage1CurrScan.value()}')
 
 # from ThorlabsStage v1.3 the Rot3 readouts are on one line, right of their labels (Rot3 has no Rep. Scan)
-ROT3_ONE_LINE = ('rotary3CurrStepNO', 'rot3CurrPos') if 'ThorlabsStage' in SRC.name and float(version) >= 1.3 else ()
+ROT3_ONE_LINE = (('rotary3CurrStepNO', 'rot3CurrPos') if ('ThorlabsStage' in SRC.name and float(version) >= 1.3)
+                 or ('PIStage' in SRC.name and float(version) >= 2.2) else ())
 far = []
 for n, w in zip(READOUTS, boxes):
     group, wtl = w.parentWidget(), w.mapTo(w.parentWidget(), QPoint())
@@ -256,7 +257,7 @@ for n, w in zip(READOUTS, boxes):
     if len(labels) != 1:
         far.append(n)
 check('each readout label directly above its own box (two lines, as in v1.0)'
-      + ('; Rot3 Curr.NO and Curr. Pos. directly left of their box, one line (v1.3)' if ROT3_ONE_LINE else ''), not far, far)
+      + ('; Rot3 Curr.NO and Curr. Pos. directly left of their box, one line (ThorlabsStage v1.3, PIStage v2.2)' if ROT3_ONE_LINE else ''), not far, far)
 
 # ---- every self.ui.<name> of the program exists ----
 names = sorted(set(re.findall(r'self\.ui\.([A-Za-z_]\w*)', source)))
