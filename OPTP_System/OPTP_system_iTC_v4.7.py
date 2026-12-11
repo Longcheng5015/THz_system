@@ -11,9 +11,12 @@ including lock-in amplifiers and motorized stages, as well as real-time data vis
 
 # region Import modules
 # Inject inst_libs to path for instrument control, especially for mercuryiTC which is not pip-installable and needs to use the provided .py files
-from proj_tools import ProjectTools
-ProjectTools.inject_inst_libs(__file__)
-ProjectTools.inject_inst_libs(__file__, libs_dir_name="func_cores")
+import sys
+
+if not getattr(sys, "frozen", False):
+    from proj_tools import ProjectTools
+    ProjectTools.inject_inst_libs(__file__)
+    ProjectTools.inject_inst_libs(__file__, libs_dir_name="func_cores")
 
 # import pyside6 for GUI
 import pyqtgraph as pg
@@ -1709,7 +1712,9 @@ class moSys:
             current_script_dir = os.path.dirname(os.path.abspath(__file__))
             print(f"Current script directory: {current_script_dir}")
             
-            parent_dir = os.path.dirname(current_script_dir)
+            # The single-file build extracts resources to a temporary directory.
+            parent_dir = (os.path.dirname(sys.executable) if getattr(sys, "frozen", False)
+                          else os.path.dirname(current_script_dir))
             
             data_save_dir = os.path.join(parent_dir, 'OPTP_Data')
             if not os.path.exists(data_save_dir):
@@ -4407,7 +4412,7 @@ class TempPointsManager:
 
 app = QApplication()
 # load icon for mainwindow
-app.setWindowIcon(QIcon('mo_icon.png'))
+app.setWindowIcon(QIcon(str(Path(__file__).with_name("mo_icon.png"))))
 mosys = moSys()
 mosys.ui.show()
 app.exec()

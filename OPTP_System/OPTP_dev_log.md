@@ -1043,7 +1043,7 @@ The overall objective of this debug/development branch is to make the OPTP scan 
     - The stored window size changes from 1663 x 1008 to 1684 x 1008. At 1663 px each plot column is 346 px, less than the iTC box's minimum of 355 px (OPTP's Scan tab is wider). From 1684 px the boxes and the plot columns line up; at 1920 x 1032 too.
   - Sizes (PySide6 6.11):
     - Opened at 1684 x 1009 (v4.6: 1663 x 1009). The minimum height is 1009 px, 1 px above the stored 1008, as in v4.6.
-    - Minimum 1581 x 1009 (v4.6: 1634 x 1009). With PySide6 6.10, the minimum is 1548 x 975.
+    - Minimum 1585 x 1009 (v4.6: 1634 x 1009). With PySide6 6.10, the minimum is 1552 x 975. (Corrected 2026-12-11: first written as 1581 / 1548, measured before the upper-row spacing was set to 6 px.)
     - Not changed here: with the window frame, 1009 px is more than the 1032 px usable height of a 1920 x 1080 screen with the taskbar, as in v4.6. The cause is OPTP's higher Stage rows.
   - In OPTP, `set_ControlsEnabledDuringScan()` simply re-enables every listed control; F. Min / F. Max were added to that list.
 - Verification (opto_test, PySide6 6.11; native Qt platform with the window off screen; no hardware; temporary settings and data):
@@ -1060,3 +1060,24 @@ The overall objective of this debug/development branch is to make the OPTP scan 
   - A scratch probe passes 21/21. It calls `set_ControlsEnabledDuringScan()` directly (F. Min / F. Max enabled and typing works, the other inputs disabled, all enabled again), and checks the layout at the opening, minimum and 1920 x 1032 sizes, the temperature display texts and the button outlines.
   - Python compile passes; CRLF kept; the .ui parses and loads.
   - Not checked: real instruments (the LEDs still have to be seen with the SR830s connected), opening and saving the .ui in Designer.
+
+### v4.7 - Windows x64 packaged application (in place)
+- Date: 2026-12-11
+- Main change: v4.7 as a single-file Windows program, `releases/OPTP_System/v4.7/windows-x64/OPTP_system_v4.7_win-x64.exe` (72 MB, SHA-256 in `SHA256SUMS.txt` beside it). The version folder also holds the PyInstaller spec `OPTP_v4.7.spec` and the pinned build environment `requirements-build.txt`; the layout is that of the THz Emission v2.0 release. The EXE carries Python, Qt, the .ui, the icons, the instrument drivers (`inst_libs/`) and the scan modules (`func_cores/`); it needs no Python on the PC.
+- Program changes (in place in `OPTP_system_iTC_v4.7.py`, the same three as for the THz Emission v2.0 release; nothing changes when the program is run from source):
+  - The `inst_libs` / `func_cores` lookup (`ProjectTools.inject_inst_libs`) runs only when not frozen. In the EXE these folders do not exist (their modules are bundled), and the lookup would stop the program at start.
+  - `setup_data_folder()`: in the EXE, `OPTP_Data` is created beside the EXE (`sys.executable`). Without this it would be created beside the temporary folder the EXE unpacks to. From source it stays `C:\GUI_pyqt\OPTP_Data`.
+  - The window icon is loaded beside the program file (`Path(__file__).with_name("mo_icon.png")`) instead of relative to the working folder, where it was not found when started from another folder.
+- Build:
+  - Separate Python 3.13.5 (64-bit) venv with the versions of opto_test, the environment this version was tested in: PySide6 6.11.0, pyqtgraph 0.14.0, numpy 2.5.1, h5py 3.16.0, PyVISA 1.16.2, pythonnet 3.0.5, clr_loader 0.2.10; PyInstaller 6.22.3, as for THz Emission v2.0. opto_test and the PATH Python were not changed.
+  - Spec: entry `OPTP_System/OPTP_system_iTC_v4.7.py`; search path `OPTP_System`, `inst_libs`, `func_cores`; data `OPTP_iTC_main_v4.7.ui`, `mo_icon.png`, `camera.svg` and the PyVISA metadata; hidden imports `PySide6.QtSvg`, `pyvisa.ctwrapper`; icon `mo_icon.ico`; no console window; no UPX. Unlike THz Emission: no PI driver and no scipy (OPTP imports neither).
+  - Checked in the build: all OPTP modules, the .ui and both icons are inside; so are the Qt plugins for the Windows platform, the windows11 style (`qmodernwindowsstyle.dll`) and SVG, and pythonnet's `Python.Runtime.dll` and ClrLoader. The modules PyInstaller reports missing are the .NET namespaces `System` / `Thorlabs` (resolved by pythonnet at run time) and optional pyqtgraph / h5py extras.
+  - Like the THz Emission release, the EXE is excluded by `.gitignore` (`releases/**/*.exe`). The spec, the requirements, the SHA-256 and `releases/README.md` are the files to commit.
+- Verification: the EXE copied to a temporary folder outside the repository, started from a different working folder with only the Windows folders on PATH (no Python, no Qt):
+  - the window appeared 5.3 s after the start, titled "OPTP System v4.7", 1684 x 1009 as from source;
+  - its picture shows the v4.7 layout with the windows11 style and the darker button outlines, the toolbar icons (including the SVG camera icon) and the window icon;
+  - closed normally (WM_CLOSE): exit code 0;
+  - it created `OPTP_Data\December\December_11\LiveProcess_2026-12-11.txt` beside the EXE (session header "OPTP System v4.7", data path beside the EXE) and wrote nothing into the working folder.
+  - Instrument settings were only read: the program writes them (registry `OPTP_System`) only on Conn. Instr., which was not pressed. No instrument was connected.
+- From source after the three changes: loads as before (1684 x 1009, minimum 1585 x 1009); `test_v43_live_process_file.py` passes; Python compile passes; CRLF kept.
+- Not checked: the EXE with real instruments (Kinesis stages and flip mount, SR830 via VISA, PM100D, Mercury iTC), and on another PC.

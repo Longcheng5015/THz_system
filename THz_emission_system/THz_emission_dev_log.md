@@ -518,7 +518,7 @@ This document records the overall development and debugging history for the THz 
 
 ### v2.0 - Windows x64 packaged test application
 - Date: 2026-11-21
-- Published the single-file executable under `releases/THz_emission_system/v2.0/windows-x64/` with its SHA-256, PyInstaller specification and pinned build dependencies. Release executables use Git LFS.
+- Published the single-file executable under `releases/THz_emission_system/v2.0/windows-x64/` with its SHA-256, PyInstaller specification and pinned build dependencies. Release executables use Git LFS. (Corrected 2026-12-11: the executable is not in Git; `.gitignore` excludes `releases/**/*.exe`, as the commit of these release files states. The `.gitattributes` LFS rule for it is never reached.)
 - The executable loads bundled scan modules, instrument wrappers, Qt UI and icons. Its default data and Live Process log folder is `THz_emission_Data` beside the executable. The source entry point continues to use the repository's data folder. Kinesis is required at startup; PI GCS and VISA are required for their respective hardware.
 - Verification: copied the standalone executable outside the repository and started it from a different working directory without Python or Qt on PATH. Verified the native v2.0 window title, daily Live Process file and normal close (exit code 0); the log survived shutdown. Checked the packaged UI, Qt plugins, CLR bridge and driver/scan modules. The source scan regression suite passed 44/44 using simulated instruments. No physical instruments were operated.
 
