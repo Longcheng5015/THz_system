@@ -1081,3 +1081,28 @@ The overall objective of this debug/development branch is to make the OPTP scan 
   - Instrument settings were only read: the program writes them (registry `OPTP_System`) only on Conn. Instr., which was not pressed. No instrument was connected.
 - From source after the three changes: loads as before (1684 x 1009, minimum 1585 x 1009); `test_v43_live_process_file.py` passes; Python compile passes; CRLF kept.
 - Not checked: the EXE with real instruments (Kinesis stages and flip mount, SR830 via VISA, PM100D, Mercury iTC), and on another PC.
+
+### v4.8 - Notification e-mail at the end of each scan (Notify tab, from THz Emission ThorlabsStage v1.4)
+- Date: 2026-12-20
+- Main change: `OPTP_system_iTC_v4.8.py` and `OPTP_iTC_main_v4.8.ui` were copied from `OPTP_system_iTC_v4.7.py` and `OPTP_iTC_main_v4.7.ui`. The window title is "OPTP System v4.8" and the recipe application version is "4.8".
+- Details:
+  - Inst. Config. & Log now has these configuration tabs in order — Peak search, PM config, Notify. Tick the box above the LED, select a Sender and enter the Recipient. The LED lights when the recipient is valid and a real background login succeeds without sending mail. Config. Mail copies the setup command. Update refreshes the account list and checks the selection again.
+  - While enabled, each scan sends its own ScanLog block once in the background when it finishes, stops, aborts or ends in error. The subject gives the result, mode and start time. Live Process and the ScanLog record the outcome.
+  - QSettings remembers the tick, sender and recipient under `OPTP_System/Notification`. Only the organization in `NOTIFY_SETTINGS` differs in the copied Notification code. The `sys_com_core` import follows `scan_storage_core` as in v1.4.
+  - The shared `func_cores/sys_com_core.py` is unchanged. See the ThorlabsStage v1.4 notification entry in `THz_emission_system/THz_emission_dev_log.md` for the mail implementation.
+  - The 224-line page is identical to v1.4, including `configTab3`, `notifyGrid`, `activeNotify`, `notifyLed`, `notifyLabel_from`, `notifySender`, `notifyLabel_to`, `notifyRecipient`, `notifyButtons`, `notifyConfigNew`, `notifyUpdate` and `notifyVSpacer`.
+- Checked (opto_test, PySide6 6.11.0, temporary INI settings and data, v4.7 rerun in parentheses):
+  - `python OPTP_System/tests/test_thz_notify.py OPTP_System/OPTP_system_iTC_v4.8.py` 29/29 on the native Windows platform (real fonts) and 29/29 with `QT_QPA_PLATFORM=offscreen`. A first native run while the workstation was locked gave 28/29, as did ThorlabsStage v1.4 then: Windows refuses clipboard access to every program in a locked session, so only the Config. Mail clipboard check failed; run this test with the session unlocked. One later native run of v4.8 also failed the clipboard check alone (another program can hold the clipboard for a moment); the two runs after it passed 29/29 (v4.7 has no Notify tab).
+  - `python func_cores/sys_com_core.py --selftest` 21/21.
+  - `python OPTP_System/tests/test_thz_lockin_leds.py OPTP_System/OPTP_system_iTC_v4.8.py` 19/19 (19/19)
+  - `python OPTP_System/tests/test_thz_main_live_process.py OPTP_System/OPTP_system_iTC_v4.8.py` 16/18 (16/18). The THz test recognizes the one-line Rot3 labels only for THz versions. Both OPTP versions also give 116 px realtime charts at 1920 x 1032 where this test expects 126 px.
+  - `python OPTP_System/tests/test_thz_v13_layout.py OPTP_System/OPTP_system_iTC_v4.8.py` stops before the scan thread starts (stops before the scan thread starts). Both versions reject the plan with no active stage, so the test calls `isRunning()` on `None`.
+  - `python OPTP_System/tests/test_realtime_reader.py optp OPTP_System/OPTP_system_iTC_v4.8.py` 27/27 (27/27)
+  - `python OPTP_System/tests/test_rotary_coupling.py optp OPTP_System/OPTP_system_iTC_v4.8.py` 20/20 (20/20)
+  - `python OPTP_System/tests/test_v19_port_point_io.py optp OPTP_System/OPTP_system_iTC_v4.8.py` 36/36 (36/36)
+  - `python OPTP_System/tests/test_v43_live_process_file.py OPTP_System/OPTP_system_iTC_v4.8.py` 10/10 (10/10)
+  - A temporary probe script (not kept) repeated the 21 layout checks from the earlier entries and passed 21/21 (v4.7 also passed 21/21).
+  - A native Windows screenshot of the Notify tab matched ThorlabsStage v1.4's layout, with the tick box above the LED, the Sender and Recipient rows aligned and both buttons fully visible.
+  - `python -m py_compile OPTP_System/OPTP_system_iTC_v4.8.py` passed as part of the four-file run (passed). Both UIs loaded.
+  - A script confirmed that the changes match the ThorlabsStage v1.3 to v1.4 changes with the adaptations above, the Notify page XML is byte-identical to v1.4's, both UI files parse and CRLF line endings are preserved.
+- Not checked: a real login or a real mail from this version. The notification tests used fakes with no network. No real instruments were operated. The live Ethernet test was skipped.

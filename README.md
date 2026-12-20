@@ -6,14 +6,14 @@ Windows laboratory control software for terahertz spectroscopy, optical pump–T
 
 Packaged Windows applications and their hardware requirements are listed in [releases](releases/README.md).
 
-Current source versions as of **2026-12-05**. Each application has its own Python entry point and matching UI file.
+Current source versions as of **2026-12-20**. Each application has its own Python entry point and matching UI file.
 
 | System | Latest version | Python entry point | Qt Designer UI |
 | --- | --- | --- | --- |
-| OPTP | **v4.7** | [OPTP_system_iTC_v4.7.py](OPTP_System/OPTP_system_iTC_v4.7.py) | [OPTP_iTC_main_v4.7.ui](OPTP_System/OPTP_iTC_main_v4.7.ui) |
-| Magneto-optical (MO) | **v3.3** | [MO_system_iTC_v3.3.py](MO_System/MO_system_iTC_v3.3.py) | [MO_system_iTC_v3.3.ui](MO_System/MO_system_iTC_v3.3.ui) |
-| OPTP Imaging | **v2.4** | [OPTP_iTC_image_v2.4.py](OPTP_image_System/OPTP_iTC_image_v2.4.py) | [OPTP_iTC_image_v2.4.ui](OPTP_image_System/OPTP_iTC_image_v2.4.ui) |
-| THz Emission | **v2.2** | [THz_emission_system_PIStage_v2.2.py](THz_emission_system/THz_emission_system_PIStage_v2.2.py) | [THz_emission_system_PIStage_v2.2.ui](THz_emission_system/THz_emission_system_PIStage_v2.2.ui) |
+| OPTP | **v4.8** | [OPTP_system_iTC_v4.8.py](OPTP_System/OPTP_system_iTC_v4.8.py) | [OPTP_iTC_main_v4.8.ui](OPTP_System/OPTP_iTC_main_v4.8.ui) |
+| Magneto-optical (MO) | **v3.4** | [MO_system_iTC_v3.4.py](MO_System/MO_system_iTC_v3.4.py) | [MO_system_iTC_v3.4.ui](MO_System/MO_system_iTC_v3.4.ui) |
+| OPTP Imaging | **v2.5** | [OPTP_iTC_image_v2.5.py](OPTP_image_System/OPTP_iTC_image_v2.5.py) | [OPTP_iTC_image_v2.5.ui](OPTP_image_System/OPTP_iTC_image_v2.5.ui) |
+| THz Emission | **v2.3** | [THz_emission_system_PIStage_v2.3.py](THz_emission_system/THz_emission_system_PIStage_v2.3.py) | [THz_emission_system_PIStage_v2.3.ui](THz_emission_system/THz_emission_system_PIStage_v2.3.ui) |
 | THz Emission, Thorlabs Stage1 | **v1.4** | [THz_emission_system_ThorlabsStage_v1.4.py](THz_emission_system/THz_emission_system_ThorlabsStage_v1.4.py) | [THz_emission_system_ThorlabsStage_v1.4.ui](THz_emission_system/THz_emission_system_ThorlabsStage_v1.4.ui) |
 
 Older versions stay in each system folder (THz Emission v1.0-v1.61 in `THz_emission_system/old_version/`).
@@ -45,10 +45,11 @@ Older versions stay in each system folder (THz Emission v1.0-v1.61 in `THz_emiss
   - The Mercury iTC and Temperature Scan boxes line up with the two plot columns below them. OPTP and OPTP Imaging therefore open slightly wider (1684 / 1667 px).
   - With the Windows 11 style, the buttons have a darker grey outline.
   - The scan, instrument and data code is unchanged.
+- **Notification e-mail (OPTP v4.8, MO v3.4, OPTP Imaging v2.5, THz Emission v2.3; first in Thorlabs Stage1 v1.4):** Notify is the last configuration tab on Inst. Config. & Log. It follows Peak search and PM config in OPTP and PM config alone in the other systems. Tick the box, select a Sender account set up on this PC and enter the Recipient. At the end of each scan, the program e-mails the ScanLog block for that scan to the chosen recipient. The subject says whether the scan finished, stopped, aborted or failed. The LED lights when the recipient is valid and the sender logs in to the mail server without sending anything. Config. Mail copies the account setup command to the clipboard. Run it in a new PowerShell window and enter the address and app password. The password is stored encrypted for the Windows user. Update lists the accounts again. Each system keeps its own settings for the tick box, sender and recipient. All use `func_cores/sys_com_core.py`.
 
 ## System features
 
-### OPTP — v4.7
+### OPTP — v4.8
 
 Optical pump–THz probe spectroscopy with Stage1 as the THz detection delay and Stage2 as the pump delay.
 
@@ -62,6 +63,7 @@ Changes since v3.9:
 - **v4.5:** Realtime lock-in display in a background thread, interval following the time constant, real intervals in Live Process (see Shared capabilities).
 - **v4.6:** main window layout (see Shared capabilities); the window opens at 1663 x 1008 (its Stage rows with the Home buttons are higher than in the other systems).
 - **v4.7:** Lock-in LEDs, alignment and display (see Shared capabilities). OPTP keeps its Phase arrows; the window opens at 1684 x 1008 so that the Mercury iTC box lines up with the plot column below it. Also packaged as a single-file Windows program: [releases/OPTP_System/v4.7](releases/README.md).
+- **v4.8:** notification e-mail (see Shared capabilities).
 
 - **Scan modes:** `THz_Scan` for THz waveforms, `1D_THz` for pump-delay traces at a fixed THz detection position, `2D_THz` for a full THz waveform at each pump delay, and `POL_2D` for polarization scans.
 - **Peak tracking:** **Drift comp.** enables the two-round search around `TDS Ppos` in every mode, with or without temperature scanning. The initial search runs before acquisition, once per temperature when ScanT is active. In `1D_THz`, changing active rotary angles also triggers a search before the first sweep at the new angles, even with Stage2 Repeat = 1 or Re-peak OFF. Searches use the current planned angles, including interpolated calibration angles. A fixed-Stage1 `1D_THz` scan follows the found peak directly; other modes and multi-point Stage1 scans retain their window offset. Stage2 compensates the actual Stage1 correction according to Forward/Reverse. Drift comp. OFF disables all automatic searches.
@@ -71,7 +73,7 @@ Changes since v3.9:
 - **Scan configurations:** OPTP recipes also include peak tracking, repeat peak search and beam-settle timing. Export uses current UI values, including positions updated by re-peaking.
 - **Scan handling:** scan plans are validated before startup and compensated travel is checked after searching. Movement/Lock-in communication errors and temperature-start failures abort through file cleanup. Unacquired samples are NaN. Lock-in Realtime buttons switch off for scanning and remain off afterwards; scan charts still update, and active-instrument checkboxes retain their settings.
 
-### MO — v3.3
+### MO — v3.4
 
 Magneto-optical measurements using a Thorlabs linear Stage1 and Newport PM500 Stage2, with polarization control and temperature sequences.
 
@@ -81,13 +83,14 @@ Magneto-optical measurements using a Thorlabs linear Stage1 and Newport PM500 St
 - **v3.1:** Realtime lock-in display in a background thread, interval following the time constant, real intervals in Live Process (see Shared capabilities).
 - **v3.2:** main window layout (see Shared capabilities).
 - **v3.3:** Lock-in LEDs, alignment and display (see Shared capabilities).
+- **v3.4:** notification e-mail (see Shared capabilities).
 
 - **Scan modes:** `1D_POL`, `POL_2D`, `THz_Scan`, `1D_THz` and `2D_THz`.
 - Independent or coupled rotary motion, including calibration-file-based polarization settings.
 - Temperature stabilization followed by a configurable sample-soak wait. Routine MO scans retain their existing behavior; this version adds no new peak-search workflow.
 - Integrated PM100D display, configuration, Zero and pump-power Record alongside AutoBlock and ScanLog. Acquisition supports operation without Lock-in 2; disconnected Lock-in channels retain zero placeholders in this system's data.
 
-### OPTP Imaging — v2.4
+### OPTP Imaging — v2.5
 
 Spatial THz/OPTP acquisition with an XY raster and a live image display.
 
@@ -97,13 +100,14 @@ Spatial THz/OPTP acquisition with an XY raster and a live image display.
 - **v2.2:** Realtime lock-in display in a background thread, interval following the time constant, real intervals in Live Process (see Shared capabilities).
 - **v2.3:** main window layout (see Shared capabilities); the live image is at most 135 px high (v2.2: 150-163 px), so that Live Process gets 8 lines without lowering the six plots.
 - **v2.4:** Lock-in LEDs, alignment and display (see Shared capabilities). The window opens at 1667 x 993. The image point box (metric "At point") now also takes typing during a scan; before, only its arrows worked.
+- **v2.5:** notification e-mail (see Shared capabilities).
 
 - **Scan modes:** `THz_Scan`, `1D_THz`, `POL_2D`, `2D_THz` and `2D_IMG`.
 - In the imaging setup, X/Y linear stages use the **Rotary1/Rotary2** control slots. Independent mode forms an XY grid with X slow and Y fast; coupled mode follows paired positions. `THz_Scan` records a THz waveform at each grid point, while `1D_THz` records a pump-delay trace.
 - **Live image:** select Lock-in 1/2 X, Y or R, and display Peak-Peak, Max, Min, Mean or a chosen trace point. Changing these selectors redraws acquired pixels without another measurement.
 - PM100D controls, pump-power Record, AutoBlock, temperature sequences and ScanLog are integrated. Automatic temperature peak search is currently disabled in this system.
 
-### THz Emission — v2.2
+### THz Emission — v2.3
 
 THz emission measurements using a **PI N-565.360 / E-861** Stage1 and a Thorlabs Stage2.
 
@@ -116,9 +120,10 @@ THz emission measurements using a **PI N-565.360 / E-861** Stage1 and a Thorlabs
 - **v2.0:** Realtime lock-in display in a background thread, interval following the time constant, real intervals in Live Process (see Shared capabilities).
 - **v2.1 (Thorlabs Stage1 v1.1):** main window layout (see Shared capabilities).
 - **v2.2 (Thorlabs Stage1 v1.3):** Lock-in LEDs, alignment and display (see Shared capabilities).
+- **v2.3 (Thorlabs Stage1 v1.4):** notification e-mail (see Shared capabilities).
 - **Thorlabs Stage1 v1.2:** Lock-in 1/2 connection LEDs (on when the lock-in is connected, as for the other instruments); the 'active' boxes sit on the line of the Sensitivity boxes, the LEDs below them; the Lock-in boxes and Live Process take their height limits from their contents, so the Scan tab also fits with PySide6 6.11; Live Process shows text on all 8 lines (before, its bottom line stayed empty after every print).
 - **Thorlabs Stage1 v1.3:** F. Min / F. Max (display range of the spectrum) stay usable during a scan; Rot3's Step NO., Curr.NO and Curr. Pos. on one line (Rot3 has no repeat scan) and its three buttons higher with a larger font; the "..." button of the save path square, on the line of the path box and as high; the Mercury iTC box narrower (temperature display and heater bar at most 120 px), so that it and the Temperature Scan box line up with the two plot columns below them; with the Windows 11 style, the buttons have a darker grey outline; Rot3's Step NO. line and its buttons as wide as the Cali. file box, Run / Stop / Exit level with Close Instr., and the jog arrows of the five stages narrower, each jog row as wide as its Move to row.
-- **Thorlabs Stage1 v1.4:** notification e-mail. A Notify tab (Inst. Config. & Log, after PM config) mails the ScanLog of each scan to a chosen recipient when the scan ends (finished, stopped, aborted or failed; the subject says which), from a sender account set up on this PC. Its LED is on once the sender has logged in to its mail server (nothing is sent). Config. Mail copies the account setup command to the clipboard (run it in a new PowerShell window: address and app password, the password stored encrypted for the Windows user); Update lists the accounts again. The settings are kept. It uses the new `func_cores/sys_com_core.py`.
+- **Thorlabs Stage1 v1.4:** notification e-mail (see Shared capabilities).
 - **Thorlabs Stage1 variant (`THz_emission_system_ThorlabsStage_v1.4`; v1.0 corresponds to v2.0, v1.1 to v2.1, v1.2 is v1.1 with the Lock-in LEDs, v1.3 is v1.2 with the changes above, v1.4 is v1.3 with the notification e-mail):** THz Emission with Stage1 on the Thorlabs Kinesis stage and controller that OPTP uses (default controller SN 73854033, channel 1; Lock-in 1 at GPIB0::3::INSTR). Stage1's position is read back after each move, the Stage1 boxes cover that stage (0-220 mm; the controller's travel still limits a scan), Scan devices lists Kinesis serials for Stage1, and the connection settings are kept apart from v2.0. The PI-specific Stage1 arrival rule above does not apply to it.
 - Polarization scans, independent/coupled rotary motion, temperature stabilization and sample-soak waits.
 - PM100D display and configuration, Zero, pump-power Record, AutoBlock and daily ScanLog.
@@ -149,27 +154,27 @@ From the repository root, run the command for the desired system:
 **OPTP**
 
 ```powershell
-python OPTP_System/OPTP_system_iTC_v4.7.py
+python OPTP_System/OPTP_system_iTC_v4.8.py
 ```
 
 **MO**
 
 ```powershell
-python MO_System/MO_system_iTC_v3.3.py
+python MO_System/MO_system_iTC_v3.4.py
 ```
 
 **OPTP Imaging** — run from its own folder because this entry point loads its UI relative to the working directory.
 
 ```powershell
 Push-Location OPTP_image_System
-python OPTP_iTC_image_v2.4.py
+python OPTP_iTC_image_v2.5.py
 Pop-Location
 ```
 
 **THz Emission**
 
 ```powershell
-python THz_emission_system/THz_emission_system_PIStage_v2.2.py
+python THz_emission_system/THz_emission_system_PIStage_v2.3.py
 python THz_emission_system/THz_emission_system_ThorlabsStage_v1.4.py   # Stage1 on a Thorlabs Kinesis stage
 ```
 
@@ -271,7 +276,11 @@ python OPTP_System/tests/test_thz_main_live_process.py THz_emission_system/THz_e
 python OPTP_System/tests/test_thz_lockin_leds.py
 python OPTP_System/tests/test_thz_v13_layout.py
 python OPTP_System/tests/test_thz_notify.py
+python OPTP_System/tests/test_thz_notify.py THz_emission_system/THz_emission_system_PIStage_v2.3.py
+python OPTP_System/tests/test_thz_notify.py OPTP_System/OPTP_system_iTC_v4.8.py
+python OPTP_System/tests/test_thz_notify.py MO_System/MO_system_iTC_v3.4.py
+python OPTP_System/tests/test_thz_notify.py OPTP_image_System/OPTP_iTC_image_v2.5.py
 python func_cores/sys_com_core.py --selftest
 ```
 
-OPTP v4.6, MO v3.2, OPTP Imaging v2.3, THz Emission v2.1 and Thorlabs Stage1 v1.1 differ from the versions in these commands only in the main window layout (.ui) and the version strings; no widget name changed. OPTP v4.7, MO v3.3, OPTP Imaging v2.4 and THz Emission v2.2 add the UI and display changes of Thorlabs Stage1 v1.2 / v1.3. The tests in these commands pass on them as on their previous versions (results in the development logs). `test_thz_main_live_process.py` checks that layout in THz Emission Thorlabs Stage1 v1.3 (default), v1.2, v1.1 or PIStage v2.1 / v2.2 (path given): Live Process below the six plots, its 8 lines, the newest printed lines down to its bottom line without an empty line, chart heights, the realtime charts reaching 126 px and the even gaps, level bottom edges, and the read-only readouts (Thorlabs Stage1 v1.1 and PIStage v2.1 leave the bottom line of Live Process empty, and with PySide6 6.11, the opto_test environment, also fail three layout checks; see the THz Emission dev log). `test_thz_lockin_leds.py` checks the Lock-in 1/2 connection LEDs of Thorlabs Stage1 v1.2 (default, or the path given; it also runs on THz Emission v2.2, OPTP v4.7, MO v3.3 and OPTP Imaging v2.4, the last from its folder): the 'active' box on the line of the Sensitivity box with the LED below it, both Lock-in boxes laid out alike, the tooltips, and the LEDs at start, on connect, after a failed connect, on Close Instr. and on exit (stand-in SR830, no hardware). `test_thz_v13_layout.py` checks Thorlabs Stage1 v1.3 (default, or the path given; it also runs on THz Emission v2.2 and MO v3.3; OPTP rejects its scan plan and OPTP Imaging lacks two of its widgets): F. Min / F. Max usable during a running scan (typed value sets the spectrum range) while the other inputs are disabled; the square "..." button on the line of the save path box; Rot3's one-line Step NO. row and its higher buttons, both as wide as the Cali. file box; Run / Stop / Exit level with Close Instr.; the 30 px jog arrows and the jog rows as wide as the Move to rows; the Mercury iTC and Temperature Scan boxes on the two plot columns below them, and the temperature display showing "500.000 K" in full; with the Windows 11 style, the darker button outlines and the unchanged orange pressed look. `test_thz_notify.py` checks the Notify tab of Thorlabs Stage1 v1.4 (default, or the path given) with fake mail functions (no network, no real account): its layout, the sender list, the LED (login check, failed login, invalid recipient, a stale check ignored), the kept settings, Update, Config. Mail, and the mail at the end of a scan (that scan's ScanLog block, the result in the subject, the ScanLog note; nothing while unticked). `python func_cores/sys_com_core.py --selftest` checks the account files (private, decrypting, one per address), login and sending with a fake mail server, and that the mail-send skill's account format is read. `test_v42_live_process.py` checks the always-on Live Process box of OPTP v4.2. `test_v43_live_process_file.py` checks the daily `LiveProcess_YYYY-MM-DD.txt` of OPTP v4.3 and later, THz Emission v1.8 and later, MO v2.9 and later or OPTP Imaging v2.0 and later (the path of the version to test; startup text, threads, a failed scan, folder and date changes, an unwritable folder, closing on quit). `test_realtime_reader.py thz|optp|mo|img` checks the Realtime reader of THz Emission v2.0, OPTP v4.5, MO v3.1 and OPTP Imaging v2.2 (interval following the Wait box, reads outside the GUI thread, timing with a busy GUI thread, the interval log, failing and missing lock-ins, switch-off, GUI commands and Close Instr. during back-to-back reads, exit and window close, and the SR830 driver lock); it also runs on the earlier versions, where those checks fail. `test_v19_port_point_io.py optp|mo|img` does the same for OPTP v4.4, MO v3.0 and OPTP Imaging v2.1 (default) or the path given, with each system's failure policy. `test_rotary_coupling.py` takes an optional path of the version to test. `test_thz_v19_point_io.py` runs THz Emission scans (default PIStage v2.0, or the path given) with fake instruments that count every driver call: Stage2/rotary moves only at target changes, one `SNAP? 1,2` per Lock-in and point, Stage1 position from its move, Jog and Realtime off during a scan, controls back once per scan, Exit waiting for the scan, NaN for points not acquired and the FFT display of incomplete traces. `test_v43_itc_ethernet.py` checks the Ethernet address in Scan devices with local stand-in ports; when the Mercury iTC answers at 192.168.50.100, it also connects to it (reads only) through Scan devices, Conn. Instr., the realtime display and Close Instr. Hardware verification status and pending work are tracked in [OPTP_handoff.md](OPTP_System/OPTP_handoff.md).
+OPTP v4.6, MO v3.2, OPTP Imaging v2.3, THz Emission v2.1 and Thorlabs Stage1 v1.1 differ from the versions in these commands only in the main window layout (.ui) and the version strings; no widget name changed. OPTP v4.7, MO v3.3, OPTP Imaging v2.4 and THz Emission v2.2 add the UI and display changes of Thorlabs Stage1 v1.2 / v1.3. OPTP v4.8, MO v3.4, OPTP Imaging v2.5 and THz Emission v2.3 add the Notify tab of Thorlabs Stage1 v1.4. The tests in these commands pass on them as on their previous versions (results in the development logs). `test_thz_main_live_process.py` checks that layout in THz Emission Thorlabs Stage1 v1.3 (default), v1.2, v1.1 or PIStage v2.1 / v2.2 (path given): Live Process below the six plots, its 8 lines, the newest printed lines down to its bottom line without an empty line, chart heights, the realtime charts reaching 126 px and the even gaps, level bottom edges, and the read-only readouts (Thorlabs Stage1 v1.1 and PIStage v2.1 leave the bottom line of Live Process empty, and with PySide6 6.11, the opto_test environment, also fail three layout checks; see the THz Emission dev log). `test_thz_lockin_leds.py` checks the Lock-in 1/2 connection LEDs of Thorlabs Stage1 v1.2 (default, or the path given; it also runs on THz Emission v2.2, OPTP v4.7, MO v3.3 and OPTP Imaging v2.4, the last from its folder): the 'active' box on the line of the Sensitivity box with the LED below it, both Lock-in boxes laid out alike, the tooltips, and the LEDs at start, on connect, after a failed connect, on Close Instr. and on exit (stand-in SR830, no hardware). `test_thz_v13_layout.py` checks Thorlabs Stage1 v1.3 (default, or the path given; it also runs on THz Emission v2.2 and MO v3.3; OPTP rejects its scan plan and OPTP Imaging lacks two of its widgets): F. Min / F. Max usable during a running scan (typed value sets the spectrum range) while the other inputs are disabled; the square "..." button on the line of the save path box; Rot3's one-line Step NO. row and its higher buttons, both as wide as the Cali. file box; Run / Stop / Exit level with Close Instr.; the 30 px jog arrows and the jog rows as wide as the Move to rows; the Mercury iTC and Temperature Scan boxes on the two plot columns below them, and the temperature display showing "500.000 K" in full; with the Windows 11 style, the darker button outlines and the unchanged orange pressed look. `test_thz_notify.py` checks the Notify tab of Thorlabs Stage1 v1.4 (default, or the path given; it also runs on THz Emission v2.3, OPTP v4.8, MO v3.4 and OPTP Imaging v2.5) with fake mail functions (no network, no real account): its layout, the sender list, the LED (login check, failed login, invalid recipient, a stale check ignored), the kept settings, Update, Config. Mail, and the mail at the end of a scan (that scan's ScanLog block, the result in the subject, the ScanLog note; nothing while unticked). `python func_cores/sys_com_core.py --selftest` checks the account files (private, decrypting, one per address), login and sending with a fake mail server, and that the mail-send skill's account format is read. `test_v42_live_process.py` checks the always-on Live Process box of OPTP v4.2. `test_v43_live_process_file.py` checks the daily `LiveProcess_YYYY-MM-DD.txt` of OPTP v4.3 and later, THz Emission v1.8 and later, MO v2.9 and later or OPTP Imaging v2.0 and later (the path of the version to test; startup text, threads, a failed scan, folder and date changes, an unwritable folder, closing on quit). `test_realtime_reader.py thz|optp|mo|img` checks the Realtime reader of THz Emission v2.0, OPTP v4.5, MO v3.1 and OPTP Imaging v2.2 (interval following the Wait box, reads outside the GUI thread, timing with a busy GUI thread, the interval log, failing and missing lock-ins, switch-off, GUI commands and Close Instr. during back-to-back reads, exit and window close, and the SR830 driver lock); it also runs on the earlier versions, where those checks fail. `test_v19_port_point_io.py optp|mo|img` does the same for OPTP v4.4, MO v3.0 and OPTP Imaging v2.1 (default) or the path given, with each system's failure policy. `test_rotary_coupling.py` takes an optional path of the version to test. `test_thz_v19_point_io.py` runs THz Emission scans (default PIStage v2.0, or the path given) with fake instruments that count every driver call: Stage2/rotary moves only at target changes, one `SNAP? 1,2` per Lock-in and point, Stage1 position from its move, Jog and Realtime off during a scan, controls back once per scan, Exit waiting for the scan, NaN for points not acquired and the FFT display of incomplete traces. `test_v43_itc_ethernet.py` checks the Ethernet address in Scan devices with local stand-in ports; when the Mercury iTC answers at 192.168.50.100, it also connects to it (reads only) through Scan devices, Conn. Instr., the realtime display and Close Instr. Hardware verification status and pending work are tracked in [OPTP_handoff.md](OPTP_System/OPTP_handoff.md).

@@ -1,9 +1,10 @@
-"""THz Emission ThorlabsStage v1.4: the Notify tab (e-mail the ScanLog block of each scan when it ends).
+"""The Notify tab (e-mail the ScanLog block of each scan when it ends): THz Emission ThorlabsStage v1.4 and the
+systems it was ported to (THz Emission PIStage v2.3, OPTP v4.8, MO v3.4, OPTP Imaging v2.5).
 
 Checks on the real GUI (native Qt platform with the window kept off screen, so sizes use the real fonts; no
 hardware; settings and data in a temporary folder that is removed at the end). sys_com_core's account, login and
 send functions are replaced by fakes: nothing goes to the network, no real account or password is read.
-- the Notify tab follows PM config in the configuration tabs; the tick box sits above the LED in one column (the
+- the Notify tab is the last configuration tab, right after PM config; the tick box sits above the LED in one column (the
   Lock-in boxes' pattern), the Sender list on the tick box's line, the Recipient box on the LED's line, both with
   their label on the left and the same left and right edges; Config. Mail and Update below them, as wide as the tab's
   content; every control has a tooltip, Config. Mail's explains the Gmail app password;
@@ -20,8 +21,11 @@ send functions are replaced by fakes: nothing goes to the network, no real accou
   sent while unticked; an invalid recipient at the scan end is noted, not sent.
 
     python OPTP_System/tests/test_thz_notify.py [path to the GUI .py, default ThorlabsStage v1.4]
+
+The version in the file name (..._v4.8.py) must be in the window title, which starts the mail subject.
 """
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -32,6 +36,8 @@ os.environ.setdefault('PYQTGRAPH_QT_LIB', 'PySide6')
 ROOT = Path(__file__).resolve().parents[2]
 SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
        else ROOT / 'THz_emission_system/THz_emission_system_ThorlabsStage_v1.4.py')
+VERSION = re.search(r'_v(\d+(?:\.\d+)+)\.py$', SRC.name).group(1)
+os.chdir(SRC.parent)                # OPTP Imaging loads its .ui by a relative path
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
 ns = {'__file__': str(SRC), '__name__': 'thz_notify_test'}
@@ -129,9 +135,13 @@ def mid_y(w):
 
 # ---- tab and layout ----
 tabs = ui.configTabs
-check('Notify tab after PM config', [tabs.tabText(i) for i in range(tabs.count())] == ['PM config', 'Notify'],
-      [tabs.tabText(i) for i in range(tabs.count())])
-ui.tabWidget.setCurrentIndex(1)
+names = [tabs.tabText(i) for i in range(tabs.count())]
+check('Notify is the last configuration tab, right after PM config',
+      names[-2:] == ['PM config', 'Notify'] and tabs.widget(tabs.count() - 1) is ui.configTab3, names)
+page = tabs
+while ui.tabWidget.indexOf(page) < 0:
+    page = page.parentWidget()
+ui.tabWidget.setCurrentWidget(page)
 tabs.setCurrentWidget(ui.configTab3)
 for _ in range(3):
     app.processEvents()
@@ -243,7 +253,7 @@ check('scan finished: one mail to the recipient from the sender',
       len(fake['sent']) == 1 and mail['to'] == ['boss@example.org'] and mail['from'] == 'me@gmail.com', fake['sent'])
 check(f"subject names the result and the mode: {mail.get('subject')!r}",
       'Scan finished' in mail.get('subject', '') and ui.scanMode.currentText() in mail.get('subject', '')
-      and 'v1.4' in mail.get('subject', ''))
+      and f'v{VERSION}' in mail.get('subject', ''))
 check('body: the whole ScanLog block of this scan (conditions, events, end line with duration)',
       'Scan started' in body and 'Mode        :' in body and 'Data file: 14h03m00s.h5' in body
       and 'Scan finished (duration' in body)

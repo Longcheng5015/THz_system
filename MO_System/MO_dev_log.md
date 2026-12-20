@@ -415,3 +415,28 @@ This document records the overall development and debugging history for the MO_S
   - A scratch probe passes 21/21, the same checks as for OPTP v4.7.
   - Python compile passes; CRLF kept; the .ui parses and loads.
   - Not checked: real instruments (the LEDs still have to be seen with the SR830s connected), opening and saving the .ui in Designer.
+
+### v3.4 - Notification e-mail at the end of each scan (Notify tab, from THz Emission ThorlabsStage v1.4)
+- Date: 2026-12-20
+- Main change: `MO_system_iTC_v3.4.py` and `MO_system_iTC_v3.4.ui` were copied from `MO_system_iTC_v3.3.py` and `MO_system_iTC_v3.3.ui`. The window title is "MO System v3.4" and the recipe application version is "3.4".
+- Details:
+  - Inst. Config. & Log now has these configuration tabs in order — PM config, Notify. Tick the box above the LED, select a Sender and enter the Recipient. The LED lights when the recipient is valid and a real background login succeeds without sending mail. Config. Mail copies the setup command. Update refreshes the account list and checks the selection again.
+  - While enabled, each scan sends its own ScanLog block once in the background when it finishes, stops, aborts or ends in error. The subject gives the result, mode and start time. Live Process and the ScanLog record the outcome.
+  - QSettings remembers the tick, sender and recipient under `MO_System/Notification`. Only the organization in `NOTIFY_SETTINGS` differs in the copied Notification code. This version has no `scan_storage_core` import, so the mail import follows `scan_data_core` before `inst_tools`.
+  - The shared `func_cores/sys_com_core.py` is unchanged. See the ThorlabsStage v1.4 notification entry in `THz_emission_system/THz_emission_dev_log.md` for the mail implementation.
+  - The 224-line page is identical to v1.4, including `configTab3`, `notifyGrid`, `activeNotify`, `notifyLed`, `notifyLabel_from`, `notifySender`, `notifyLabel_to`, `notifyRecipient`, `notifyButtons`, `notifyConfigNew`, `notifyUpdate` and `notifyVSpacer`.
+- Checked (opto_test, PySide6 6.11.0, temporary INI settings and data, v3.3 rerun in parentheses):
+  - `python OPTP_System/tests/test_thz_notify.py MO_System/MO_system_iTC_v3.4.py` 29/29 on the native Windows platform (real fonts) and 29/29 with `QT_QPA_PLATFORM=offscreen`. A first native run while the workstation was locked gave 28/29, as did ThorlabsStage v1.4 then: Windows refuses clipboard access to every program in a locked session, so only the Config. Mail clipboard check failed; run this test with the session unlocked (v3.3 has no Notify tab).
+  - `python func_cores/sys_com_core.py --selftest` 21/21.
+  - `python OPTP_System/tests/test_thz_lockin_leds.py MO_System/MO_system_iTC_v3.4.py` 19/19 (19/19)
+  - `python OPTP_System/tests/test_thz_main_live_process.py MO_System/MO_system_iTC_v3.4.py` 17/18 (17/18). The THz test recognizes the one-line Rot3 labels only for THz versions.
+  - `python OPTP_System/tests/test_thz_v13_layout.py MO_System/MO_system_iTC_v3.4.py` 25/25 (25/25)
+  - `python OPTP_System/tests/test_realtime_reader.py mo MO_System/MO_system_iTC_v3.4.py` 27/27 (27/27)
+  - `python OPTP_System/tests/test_rotary_coupling.py mo MO_System/MO_system_iTC_v3.4.py` 20/20 (20/20)
+  - `python OPTP_System/tests/test_v19_port_point_io.py mo MO_System/MO_system_iTC_v3.4.py` 42/42 (42/42)
+  - `python OPTP_System/tests/test_v43_live_process_file.py MO_System/MO_system_iTC_v3.4.py` 10/10 (10/10)
+  - A temporary probe script (not kept) repeated the 21 layout checks from the earlier entries and passed 21/21 (v3.3 also passed 21/21).
+  - A native Windows screenshot of the Notify tab matched ThorlabsStage v1.4's layout, with the tick box above the LED, the Sender and Recipient rows aligned and both buttons fully visible.
+  - `python -m py_compile MO_System/MO_system_iTC_v3.4.py` passed as part of the four-file run (passed). Both UIs loaded.
+  - A script confirmed that the changes match the ThorlabsStage v1.3 to v1.4 changes with the adaptations above, the Notify page XML is byte-identical to v1.4's, both UI files parse and CRLF line endings are preserved.
+- Not checked: a real login or a real mail from this version. The notification tests used fakes with no network. No real instruments were operated. The live Ethernet test was skipped.
