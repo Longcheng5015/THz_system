@@ -835,3 +835,105 @@ This document records the overall development and debugging history for the THz 
   - It also loads with the PySide6 6.10 Python.
   - Python compile passes; CRLF kept; the .ui parses and loads.
   - Not checked: real instruments (the LEDs still have to be seen with the SR830s connected), opening and saving the .ui in Designer.
+
+### ThorlabsStage v1.4 - Notification e-mail at the end of each scan (Notify tab); func_cores/sys_com_core.py
+- Date: 2026-12-20
+- Main change: new version `THz_emission_system_ThorlabsStage_v1.4.py` / `.ui`, copied from v1.3 (window title "... v1.4", recipe application version "ThorlabsStage 1.4"; settings and data folder as in v1.3). When a scan ends, the ScanLog block of that scan is e-mailed to a chosen recipient from a sender account set up on this PC. New shared module `func_cores/sys_com_core.py` for messages to people (e-mail now; SMS and other channels later).
+- Details:
+  - `func_cores/sys_com_core.py`. It uses the standard library only; the password store needs Windows.
+    - Sender accounts:
+      - one JSON file per account in `%USERPROFILE%\mail\`, holding `from`, `password_dpapi` and optionally `smtp_host` / `smtp_port`;
+      - the same folder and format as the mail-send skill, so its `gmail.json` is listed;
+      - the app password is encrypted with Windows DPAPI (the format of PowerShell's `ConvertFrom-SecureString`), so only this Windows account on this PC can decrypt it;
+      - the file's and the folder's access lists name the current user only.
+    - `list_mail_accounts()`:
+      - returns the usable accounts (valid file, private, password decrypts), one per address (the newest file), sorted;
+      - skipped files come back with the reason.
+    - `verify_mail_account()`: log in and out; nothing is sent.
+    - `send_mail()`:
+      - one message, with optional attachments (25 MB in all);
+      - returns `(ok, message)` and never raises for a mail problem;
+      - never shows the password.
+    - Mail servers:
+      - Gmail: `smtp.gmail.com:465` (TLS from the start);
+      - another provider: host and port in its file, with STARTTLS on ports other than 465.
+    - Setup: `python func_cores/sys_com_core.py --setup-mail`:
+      - asks for the address (and the SMTP server for a non-Gmail address) and the app password (typed hidden);
+      - writes `<address>.json` and tests the login.
+      - `setup_command()` gives that command line for the GUI.
+    - Further options: `--list`, `--verify ADDRESS`, `--selftest`.
+  - v1.4 .ui, Notify tab:
+    - `configTab3`, title "Notify", after PM config in the configuration tabs of the Inst. Config. & Log tab.
+    - Grid `notifyGrid`, column stretch `0,0,1`:
+      - the tick box `activeNotify` (25 px wide, as the instruments' 'active' boxes) above the LED `notifyLed` (25 x 25 px);
+      - "Sender" (`notifyLabel_from`) and the account list `notifySender` on the tick box's line;
+      - "Recipient" (`notifyLabel_to`) and the box `notifyRecipient` (placeholder name@example.com) on the LED's line;
+      - below them `notifyButtons`: `notifyConfigNew` "Config. New" and `notifyUpdate` "Update" (style `clickable_button`, 30 px high);
+      - a vertical spacer.
+    - Every control has a tooltip. Config. New's explains the Gmail app password: 2-Step Verification, `myaccount.google.com/apppasswords`, the 16 letters, revocable there.
+    - Written by a script into the v1.3 copy: 224 lines added.
+  - v1.4 .py:
+    - `setup_notification()`, run after the connection settings are loaded:
+      - fills the Sender list (`refresh_mail_accounts()`);
+      - restores ticked, sender and recipient (QSettings "THz_emission_system_ThorlabsStage" / "Notification", saved on every change);
+      - connects the controls and checks the account.
+    - The LED, set by `check_notification()`:
+      - off while unticked;
+      - when ticked and the recipient is valid (one address, or several separated by `;` or `,`), the sender logs in once in a background thread (nothing sent), and the LED comes on if it succeeds;
+      - a change of the tick, the sender or the recipient checks again; an `editingFinished` without a change does not;
+      - a result that arrives after the settings changed is ignored (check number);
+      - a failed login, an invalid recipient or no account leave it off, and Live Process says why.
+    - Update lists the accounts again, keeps the selection and checks again.
+    - Config. New:
+      - puts the setup command (`& "<python>" "<path>\sys_com_core.py" --setup-mail`) on the clipboard;
+      - says to paste it into a new PowerShell window and then press Update;
+      - in a packaged single-file build it says to run the setup from the source folder instead.
+    - Scan end:
+      - `start_scan_log()` starts collecting the scan's ScanLog block (`_scan_mail_lines`), and `append_scan_log()` adds every line to it;
+      - the first `end_scan_log()` of a scan sends the block through `send_scan_notification()` in a background thread;
+      - subject: "[<window title>] <result> - <mode>, started <date time>", where the result is Scan finished, Scan stopped by user, Scan aborted or Scan error;
+      - body: the end line, the program and the PC name, and the whole block (test conditions, events, end line with duration);
+      - sent at every end (user decision);
+      - the outcome goes to Live Process and to the ScanLog box and file: "Notification mail sent: ..." or "Notification mail NOT sent: <reason>";
+      - nothing is sent while unticked.
+    - During a scan the Notify controls are disabled like every input.
+    - `NotifySignal` carries the results from the worker threads to the GUI thread.
+- User decisions (2026-12-20): a mail at every scan end, with the result in the subject; the LED means a real login check; the tab is named "Notify"; ticked, sender and recipient are all kept.
+- Verification (opto_test; temporary settings and data):
+  - `python func_cores/sys_com_core.py --selftest` 21/21, also with the PATH Python. It checks:
+    - accounts listed, sorted, one per address, the newest file winning;
+    - skipped: a file others can read, a broken file, a password from another account;
+    - the Gmail server taken from the address, another provider's server from the file;
+    - the login with the decrypted password (spaces removed), and that a check sends nothing;
+    - STARTTLS on port 587;
+    - a refused login reported;
+    - a send with recipients, subject, Chinese body and attachment;
+    - reported, not raised: an invalid recipient, a missing attachment, more than 25 MB, a recipient refused by the server;
+    - recipients parsed; the setup command;
+    - the mail-send skill's format (PowerShell DPAPI) decrypts;
+    - no password in clear in the files.
+    - Disabling the access-list check, the newest-file rule, STARTTLS or the 25 MB limit each makes it fail.
+  - New `OPTP_System/tests/test_thz_notify.py` 29/29: the real GUI with fake mail functions (no network, no real account). It checks:
+    - the tab order;
+    - the layout: tick box above the LED in one column; Sender on the tick box's line and Recipient on the LED's line (centres within 0.5 px); the same left and right edges; the buttons spanning the content;
+    - the tooltips and the Sender list;
+    - the LED: ticked, failed login, invalid recipient, a stale check ignored, unchanged settings not checked again;
+    - the settings restored by a new window; Update; Config. New;
+    - the mail at the scan end: for finished, error and stopped; once per scan; that scan's block without earlier lines; the note in the ScanLog box and file;
+    - nothing sent while unticked; an invalid recipient noted.
+    - Four mutants each make it fail: no send at the end (20/29), no stale-check guard (28/29), no unchanged-settings guard (26/29), no block collection (28/29). On v1.3 it stops at once, as there is no Notify code.
+  - With the user's real Gmail account on this PC:
+    - the Sender list shows it (listing at start: 0.33 s);
+    - ticked with a recipient, the real login check succeeded in 0.7 s and the LED came on;
+    - no mail was sent.
+  - With the path of v1.4:
+    - `test_thz_v13_layout.py` 25/25
+    - `test_thz_main_live_process.py` 18/18
+    - `test_thz_lockin_leds.py` 19/19
+    - `test_thz_thorlabs_stage1.py` 18/18
+    - `test_thz_v19_point_io.py` 44/44
+    - `test_realtime_reader.py thz` 27/27
+    - `test_rotary_coupling.py thz` 20/20
+    - `test_v43_live_process_file.py` passes
+  - Python compile passes; CRLF kept; the .ui parses and loads.
+- Not checked: a real notification mail at the end of a real scan (sending needs the user's confirmation), the Config. New command pasted into a real PowerShell window, opening the .ui in Designer.
