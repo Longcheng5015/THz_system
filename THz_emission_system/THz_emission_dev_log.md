@@ -937,3 +937,14 @@ This document records the overall development and debugging history for the THz 
     - `test_v43_live_process_file.py` passes
   - Python compile passes; CRLF kept; the .ui parses and loads.
 - Not checked: a real notification mail at the end of a real scan (sending needs the user's confirmation), the Config. New command pasted into a real PowerShell window, opening the .ui in Designer.
+
+### ThorlabsStage v1.4 - account setup button "Config. New" renamed "Config. Mail" (in place)
+- Date: 2026-12-20
+- Main change: at the user's request, the account setup button of the Notify tab reads "Config. Mail" (was "Config. New"). Only the shown text changes:
+  - the widget keeps its name `notifyConfigNew`;
+  - the tooltips that name the button (the Sender list's and the button's own) say "Config. Mail";
+  - so do the program's messages: "no sender account; press Config. Mail, then Update", and the message box with its title.
+  - README updated. The entry above still says "Config. New", the name it had when written.
+- Verification:
+  - `test_thz_notify.py` 29/29. Its text check now also requires the exact texts "Config. Mail", "Update", "Sender" and "Recipient", each shown in full.
+  - A picture of the Notify tab shows the new text in full.

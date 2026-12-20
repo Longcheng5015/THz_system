@@ -2719,7 +2719,7 @@ class moSys:
         account = self._mail_accounts.get(key[1])
         recipients, bad = parse_recipients(key[2])
         if account is None:
-            print("Notify: no sender account; press Config. New, then Update")
+            print("Notify: no sender account; press Config. Mail, then Update")
             return
         if not recipients or bad:
             print(f"Notify: recipient not valid: {key[2] or '(empty)'}")
@@ -2753,20 +2753,20 @@ class moSys:
         """Put the account setup command on the clipboard; the user runs it in a terminal (password typed hidden)."""
         command = setup_command()
         if command is None:
-            QMessageBox.warning(self.ui, "Config. New", "The packaged program cannot run the setup. Run "
+            QMessageBox.warning(self.ui, "Config. Mail", "The packaged program cannot run the setup. Run "
                                 "'python func_cores/sys_com_core.py --setup-mail' from the source folder instead.")
             return
         QApplication.clipboard().setText(command)
         print("Notify: the account setup command is on the clipboard")
         QMessageBox.information(
-            self.ui, "Config. New",
+            self.ui, "Config. Mail",
             f"The setup command is on the clipboard:\n\n{command}\n\n"
             "1. Open a new PowerShell window.\n"
             "2. Paste the command (right-click) and press Enter.\n"
             "3. Enter the e-mail address and the app password (typed hidden). The password is stored encrypted "
             "for this Windows user, and the login is tested without sending anything.\n"
             "4. Press Update here to list the account.\n\n"
-            "How to get a Gmail app password: see the tooltip of Config. New.")
+            "How to get a Gmail app password: see the tooltip of Config. Mail.")
 
     def send_scan_notification(self, result: str, block: str):
         """Mail this scan's ScanLog block to the recipient in a background thread; the ScanLog notes the outcome."""

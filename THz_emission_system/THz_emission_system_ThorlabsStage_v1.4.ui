@@ -8591,7 +8591,7 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                    </sizepolicy>
                   </property>
                   <property name="toolTip">
-                   <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Sender account&lt;/span&gt;&lt;/p&gt;&lt;p&gt;E-mail accounts set up on this PC (Config. New, then Update). The app password is stored encrypted for this Windows user only; this program never shows it.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                   <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Sender account&lt;/span&gt;&lt;/p&gt;&lt;p&gt;E-mail accounts set up on this PC (Config. Mail, then Update). The app password is stored encrypted for this Windows user only; this program never shows it.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                   </property>
                   <property name="text">
                    <string>Sender</string>
@@ -8616,7 +8616,7 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                    </size>
                   </property>
                   <property name="toolTip">
-                   <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Sender account&lt;/span&gt;&lt;/p&gt;&lt;p&gt;E-mail accounts set up on this PC (Config. New, then Update). The app password is stored encrypted for this Windows user only; this program never shows it.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                   <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Sender account&lt;/span&gt;&lt;/p&gt;&lt;p&gt;E-mail accounts set up on this PC (Config. Mail, then Update). The app password is stored encrypted for this Windows user only; this program never shows it.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                   </property>
                  </widget>
                 </item>
@@ -8715,10 +8715,10 @@ A loaded calibration table uses Rot2 as the master.&lt;/p&gt;&lt;/body&gt;&lt;/h
                      </size>
                     </property>
                     <property name="toolTip">
-                     <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Config. New: add a sender account&lt;/span&gt;&lt;/p&gt;&lt;p&gt;Copies a setup command to the clipboard. Open a new PowerShell window, paste it (right-click) and press Enter: it asks for the e-mail address and the app password (typed hidden), stores the password encrypted for this Windows user, and tests the login without sending. Then press Update.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Gmail app password&lt;/span&gt;: 1. Google account &amp;gt; Security: turn on 2-Step Verification. 2. Open myaccount.google.com/apppasswords, create an app password (for example &quot;THz lab PC&quot;) and copy its 16 letters. Enter those, not the Google password; the app password can be revoked there at any time.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+                     <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Config. Mail: add a sender account&lt;/span&gt;&lt;/p&gt;&lt;p&gt;Copies a setup command to the clipboard. Open a new PowerShell window, paste it (right-click) and press Enter: it asks for the e-mail address and the app password (typed hidden), stores the password encrypted for this Windows user, and tests the login without sending. Then press Update.&lt;/p&gt;&lt;p&gt;&lt;span style=&quot; font-weight:700;&quot;&gt;Gmail app password&lt;/span&gt;: 1. Google account &amp;gt; Security: turn on 2-Step Verification. 2. Open myaccount.google.com/apppasswords, create an app password (for example &quot;THz lab PC&quot;) and copy its 16 letters. Enter those, not the Google password; the app password can be revoked there at any time.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
                     </property>
                     <property name="text">
-                     <string>Config. New</string>
+                     <string>Config. Mail</string>
                     </property>
                     <property name="mytype" stdset="0">
                      <string>clickable_button</string>

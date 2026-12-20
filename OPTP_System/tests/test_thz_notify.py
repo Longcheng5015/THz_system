@@ -5,14 +5,14 @@ hardware; settings and data in a temporary folder that is removed at the end). s
 send functions are replaced by fakes: nothing goes to the network, no real account or password is read.
 - the Notify tab follows PM config in the configuration tabs; the tick box sits above the LED in one column (the
   Lock-in boxes' pattern), the Sender list on the tick box's line, the Recipient box on the LED's line, both with
-  their label on the left and the same left and right edges; Config. New and Update below them, as wide as the tab's
-  content; every control has a tooltip, Config. New's explains the Gmail app password;
+  their label on the left and the same left and right edges; Config. Mail and Update below them, as wide as the tab's
+  content; every control has a tooltip, Config. Mail's explains the Gmail app password;
 - the Sender list holds the accounts sys_com_core finds; the saved sender is selected again;
 - LED: off while unticked; ticked with a valid recipient the sender is checked (a login, nothing sent) and the LED
   comes on when it succeeds; off on a failed login, an invalid recipient (no login tried) or no account; a result
   that arrives after the settings changed is ignored;
 - the settings (ticked, sender, recipient) are restored by a new window;
-- Update lists the accounts again and checks again; Config. New puts the setup command on the clipboard and says
+- Update lists the accounts again and checks again; Config. Mail puts the setup command on the clipboard and says
   what to do;
 - scan end: the ScanLog block of that scan (test conditions, events, the end line with its duration) is mailed once
   to the recipient, the subject names the result (finished, stopped, error) and the mode; lines from before the scan
@@ -145,15 +145,16 @@ check(f'Sender list on the tick box line ({mid_y(ui.notifySender) - mid_y(ui.act
       and lf[2] <= snd[0] and lt[2] <= to[0] and snd[0] > c[2])
 check(f'Sender and Recipient boxes share left and right edges: {snd[0]}-{snd[2]} / {to[0]}-{to[2]}',
       (snd[0], snd[2]) == (to[0], to[2]))
-check(f'Config. New and Update below, side by side, spanning the content ({new[0]}-{upd[2]} vs {c[0]}-{snd[2]})',
+check(f'Config. Mail and Update below, side by side, spanning the content ({new[0]}-{upd[2]} vs {c[0]}-{snd[2]})',
       new[1] >= to[3] and new[1] == upd[1] and new[2] <= upd[0] and new[0] == c[0] and upd[2] == snd[2])
 tips = {n: getattr(ui, n).toolTip() for n in ('activeNotify', 'notifyLed', 'notifySender', 'notifyRecipient',
                                               'notifyConfigNew', 'notifyUpdate')}
-check('tooltips on every control; Config. New explains the Gmail app password',
+check('tooltips on every control; Config. Mail explains the Gmail app password',
       all(tips.values()) and 'apppasswords' in tips['notifyConfigNew'] and '2-Step Verification' in tips['notifyConfigNew'],
       [n for n, t in tips.items() if not t])
 texts = (ui.notifyConfigNew.text(), ui.notifyUpdate.text(), ui.notifyLabel_from.text(), ui.notifyLabel_to.text())
-check(f'button and label texts {texts} fit',
+check(f'button and label texts {texts}, all fit',
+      texts == ('Config. Mail', 'Update', 'Sender', 'Recipient') and
       all(w.width() >= w.sizeHint().width() for w in (ui.notifyConfigNew, ui.notifyUpdate, ui.notifyLabel_from,
                                                       ui.notifyLabel_to)))
 
@@ -198,7 +199,7 @@ ui.notifyRecipient.editingFinished.emit()
 pump(lambda: ui.notifyLed.status is True)
 check('LED on again after a valid recipient', ui.notifyLed.status is True)
 
-# ---- Update and Config. New ----
+# ---- Update and Config. Mail ----
 fake['accounts'].append(Account('new@gmail.com', TMP / 'new.json', 'smtp.gmail.com', 465))
 n_logins = len(fake['logins'])
 ui.notifyUpdate.click()
@@ -212,7 +213,7 @@ QApplication.clipboard().setText('')
 ui.notifyConfigNew.click()
 app.processEvents()
 clip = QApplication.clipboard().text()
-check('Config. New puts the setup command on the clipboard and says to paste it in a new PowerShell window',
+check('Config. Mail puts the setup command on the clipboard and says to paste it in a new PowerShell window',
       clip.endswith('--setup-mail') and messages and messages[-1][0] == 'information' and clip in messages[-1][1]
       and 'PowerShell' in messages[-1][1], (clip, messages[-1:]))
 
