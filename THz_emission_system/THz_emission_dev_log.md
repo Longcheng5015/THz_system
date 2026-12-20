@@ -936,7 +936,7 @@ This document records the overall development and debugging history for the THz 
     - `test_rotary_coupling.py thz` 20/20
     - `test_v43_live_process_file.py` passes
   - Python compile passes; CRLF kept; the .ui parses and loads.
-- Not checked: a real notification mail at the end of a real scan (sending needs the user's confirmation), the Config. New command pasted into a real PowerShell window, opening the .ui in Designer.
+- Not checked: a real notification mail at the end of a real scan (sending needs the user's confirmation; a real mail from a simulated scan end was checked later, see "ThorlabsStage v1.4 - notification e-mail checked end to end" below), the Config. New command pasted into a real PowerShell window, opening the .ui in Designer.
 
 ### ThorlabsStage v1.4 - account setup button "Config. New" renamed "Config. Mail" (in place)
 - Date: 2026-12-20
@@ -974,3 +974,13 @@ This document records the overall development and debugging history for the THz 
   - `python -m py_compile THz_emission_system/THz_emission_system_PIStage_v2.3.py` passed as part of the four-file run (passed). Both UIs loaded.
   - A script confirmed that the changes match the ThorlabsStage v1.3 to v1.4 changes with the adaptations above, the Notify page XML is byte-identical to v1.4's, both UI files parse and CRLF line endings are preserved.
 - Not checked: a real login or a real mail from this version. The notification tests used fakes with no network. No real instruments were operated. The live Ethernet test was skipped.
+
+### ThorlabsStage v1.4 - notification e-mail checked end to end with the real account (in place, no code change)
+- Date: 2026-12-20
+- Main change: none in the program. This closes the "real notification mail" item that the v1.4 entry lists as not checked.
+- Verification (the send was shown to the user and confirmed first):
+  - v1.4 off screen, with temporary settings and data folder; the user's own Gmail account as sender and the user's own address as recipient;
+  - the real login check succeeded and the LED came on;
+  - a simulated scan end (`start_scan_log()`, one ScanLog event, `end_scan_log('Scan finished')`; no instrument connected or moved) sent the real mail with that ScanLog block, and the ScanLog noted "Notification mail sent";
+  - the user confirmed that the mail arrived.
+- Not checked: the mail at the end of a scan with instruments; the Config. Mail command pasted into a new PowerShell window (the account on this PC was set up earlier with the mail-send skill's setup script).
