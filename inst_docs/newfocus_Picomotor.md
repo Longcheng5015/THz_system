@@ -86,6 +86,23 @@ Model 8754:
   repeated across days, or for calibrated displacements, close the loop with a measurement (power meter,
   interferometer, camera).
 
+## Manuals (local copies, not in git)
+
+Downloaded 2026-12-21 into the git-ignored `manuals/NewFocus_Picomotor/`; not read yet for these notes. No official
+Newport / MKS copy was found for the 8752, 8753 or 8754 (Newport hosts the manuals of newer Picomotor models such as
+the 8742); both files are third-party mirrors. Contents below as listed by the search, not checked.
+
+- `NewFocus_87XX_Intelligent_Picomotor_Modules_Manual_RevC.pdf` (5.2 MB): the "Intelligent Picomotor Control
+  Modules" user's guide, Rev C, covering the 8752 Ethernet controller, the 8753 driver, the 8754 joystick and the
+  8757 hand terminal among others. From
+  https://7id.xray.aps.anl.gov/internal/hardware/motion/pico/87XX_Manual_RevC.pdf (also at
+  https://www.artisantg.com/info/87xx_manual_revc.pdf). SHA-256
+  `a0b13656a5ff2f4df579d79f47dac4adc62a44f09de0853c15552978aed7cff6`.
+- `NewFocus_Picomotor_Users_Guide_15236_older.pdf` (1.6 MB): an older New Focus user's guide covering the 8750
+  network controller, the 8753 driver and the 8754 joystick. From
+  https://loel.ucolick.org/manual/SAO/documents/New%20Focus/Users%20Guide15236.pdf. SHA-256
+  `bb156c97dabc3289dfd72305c968de0f35ccb9d70e3bca509c8c5fcf5fe32907`.
+
 ## Before a driver (open)
 
 - The link: Ethernet (the unit's IP address and port) or RS-232 COM A (baud rate and format); not recorded.
