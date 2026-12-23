@@ -86,6 +86,50 @@ Model 8754:
   repeated across days, or for calibrated displacements, close the loop with a measurement (power meter,
   interferometer, camera).
 
+## Network (8752)
+
+From the Rev C manual (see Manuals; pages of the manual):
+
+- 10BASE-T. MCL text commands over Telnet, TCP port 23; a web page shows the current IP settings; no other
+  protocols (p. 48).
+- Factory default `IPMODE=DHCP`: at power-up or reset the controller asks a DHCP server for its address; default
+  host name `NF8752-xxxxxx`, the last three bytes of its MAC address (p. 48). Without a DHCP server it gets no
+  address (p. 52-53).
+- Static address: `IPMODE STAT`, `IPADDR`, the netmask and `GATEWAY`, then `SAV` and a restart (power cycle,
+  the `RESET` command, or the joystick buttons Set Axis/Enable + Motor + X+Y Enable); new settings take effect
+  only after the restart (p. 50-53, 95-96). They can be set from the COMPUTER port (COM A), the hand terminal or
+  Telnet. `IPADDR`, `HOSTNAME` and `MACADDR` without an argument query the values (p. 95-98).
+- DIP switch SW1 up and a reset: back to the factory network settings, then SW1 down and `SAV` (p. 49-50).
+  SW2 on: Telnet asks for a password (default empty, set with `PASSWD`) (p. 97-98).
+
+COMPUTER port (COM A): DB-9 null-modem cable, 19200 baud, 8 data bits, 1 stop bit, no parity (p. 26-27; not used
+here).
+
+### This unit: static 192.168.51.20 (set 2026-12-23)
+
+The lab PC talks to the 8752 through its own USB network adapter, "Ethernet 3" (Lenovo USB Ethernet), static
+192.168.51.10/24; "Ethernet 2" (192.168.50.10/24) stays for the Mercury iTC (192.168.50.100).
+
+| Setting | Value |
+|---|---|
+| IP address | 192.168.51.20, static (`IPMODE=STAT`, saved) |
+| Gateway | 192.168.51.10 (the PC) |
+| Telnet | TCP port 23, no password (DIP SW2 off); prompt `>` |
+| Firmware | `Version 1.3.1` |
+| MAC address | `00-90-C2-80-5D-A5`; host name `nf8752-805da5` |
+| Link | 10 Mbps |
+
+- Commands end with CR (`\r`). A query answers `<text>\r\n>` (`IPMODE=STAT`, `IPADDR=192.168.51.20`,
+  `GWay:192.168.51.10`, `MAC: 0090c2-805da5`); a setting answers only `>`, so read it back to check it.
+- How it was set: as delivered it was in DHCP mode and, with no DHCP server on the cable, had no address (one DHCP
+  DISCOVER about 2 s after power-up, then silence; seen with `pktmon`). A one-shot DHCP server on the PC, answering
+  only this MAC, leased it 192.168.51.20 (it took the lease, sent a RELEASE at once and took it again 3 s later).
+  Then over Telnet: `IPMODE=STAT`, `IPADDR=192.168.51.20`, `GATEWAY=192.168.51.10`, `SAV`, and a power cycle; it
+  came back on 192.168.51.20 with no DHCP server. The netmask was not set (no command found in the manual text);
+  the address works on the PC's /24.
+- If it is ever unreachable: DIP SW1 up and a reset restore the factory DHCP mode (p. 49-50); then a DHCP lease
+  from the PC and the Telnet commands above again.
+
 ## Manuals (local copies, not in git)
 
 Downloaded 2026-12-21 into the git-ignored `manuals/NewFocus_Picomotor/`; not read yet for these notes. No official
@@ -105,7 +149,7 @@ the 8742); both files are third-party mirrors. Contents below as listed by the s
 
 ## Before a driver (open)
 
-- The link: Ethernet (the unit's IP address and port) or RS-232 COM A (baud rate and format); not recorded.
+- The link: Telnet to 192.168.51.20, TCP port 23 (see Network); the motion commands (MCL) from the manual.
 - The 8752 command set (from its manual).
 - Which actuators are on which 8753 channel, and what they move; how many 8753 are on the chain (one in the
   photos).

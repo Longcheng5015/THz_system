@@ -7,7 +7,7 @@ the instrument links to a PC, and what is still open before a module is written.
 | Instrument | Role | Link to a PC | Driver |
 |---|---|---|---|
 | [Gentec-EO TUNER](gentec_TUNER.md), S/N 253457 | laser power meter, head calibrated at 1064 nm | analog output only (0 to 1 V) | none |
-| [New Focus Picomotor 8752 / 8753 / 8754](newfocus_Picomotor.md) | piezo Picomotor actuators, open loop | 8752: Ethernet (10BASE-T TCP/IP) or RS-232 (COM A, DB-9) | none |
+| [New Focus Picomotor 8752 / 8753 / 8754](newfocus_Picomotor.md) | piezo Picomotor actuators, open loop | 8752: Telnet to 192.168.51.20, port 23, via the PC's "Ethernet 3" (also RS-232, COM A) | none |
 
 A new instrument: add its file here and a row to this table. When a driver is written, link it in the Driver
 column and record the work in the dev log of the system that uses it.
