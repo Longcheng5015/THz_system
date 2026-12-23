@@ -2,7 +2,7 @@
 
 Recorded 2026-12-21 from the user's notes and photos of the three front panels. New Focus is now part of Newport.
 The connector pins below are as printed on the panels; the rest is from the user's notes and not checked on the
-hardware. No driver yet.
+hardware. Driver: `inst_libs/NewFocus_stage.py` (see Driver).
 
 ## Parts
 
@@ -10,6 +10,10 @@ hardware. No driver yet.
   hand terminal, and passes them over its own network (RS-485, daisy chain) to the drivers.
 - **Model 8753 Intelligent Picomotor Driver**: three motor channels (MOTOR A, B, C); drives one of them at a time.
 - **Model 8754 Picomotor Joystick**: manual moves without a PC (first alignment of a mount or stage).
+- **Actuators**: red New Focus Picomotor actuators, one per motor channel (serial 000604 on the one in the photo;
+  model number not read yet).
+
+![New Focus Picomotor actuator](images/newfocus_picomotor_actuator.webp)
 
 ## Connections
 
@@ -147,9 +151,53 @@ the 8742); both files are third-party mirrors. Contents below as listed by the s
   https://loel.ucolick.org/manual/SAO/documents/New%20Focus/Users%20Guide15236.pdf. SHA-256
   `bb156c97dabc3289dfd72305c968de0f35ccb9d70e3bca509c8c5fcf5fe32907`.
 
-## Before a driver (open)
+## Driver: `inst_libs/NewFocus_stage.py` (2026-12-23)
 
-- The link: Telnet to 192.168.51.20, TCP port 23 (see Network); the motion commands (MCL) from the manual.
-- The 8752 command set (from its manual).
-- Which actuators are on which 8753 channel, and what they move; how many 8753 are on the chain (one in the
-  photos).
+`NewFocusPicomotor(resource)`: one 8752 and the 8753 drivers (A1 to A31) on its network. No GUI uses it yet.
+
+- Address: `TCPIP0::192.168.51.20::23::SOCKET` (Telnet), or `ASRL<n>::INSTR` / `COM<n>` (RS-232, 19200 baud,
+  8N1). The strings look like the VISA addresses of the other drivers, but the module talks through a plain socket
+  or pyserial: the controller ends a reply with its prompt (`>`, or `?` after an error), not with a line end, so a
+  line-based VISA read would wait for its timeout.
+- `open()` / `close()`, `connect()` and `with`. `open()` reads the prompt, sends an empty line, reads `VER`, and
+  closes the link again on any failure.
+- Queries: `version()`, `status()` (status byte per driver), `is_moving()`, `is_motor_on()`, `selected_motor()`,
+  `velocity()`, `position()` (POS), `commanded_steps()` (this object's own count of the steps sent to a motor).
+- Settings: `select_motor()`, `set_velocity()` (1 to 2000 Hz), `motor_on()` / `motor_off()`, `joystick()`.
+- Motion: `move_relative(driver, motor, steps, wait=True)` (VEL query, CHL, REL, GO, then status polling until the
+  motor stops; on timeout STO and an error), `wait_stopped()`, `stop()` (STO, all drivers). Motors 0, 1, 2 or
+  'A', 'B', 'C'.
+- One lock per object: a command and its answer, and the CHL, REL, GO of one move, are never interleaved with
+  another thread's commands. An error answer raises `NewFocusError` with the controller's text.
+
+Firmware 1.3.1 (this unit) against the manual, which describes 1.5.0 and later: `REL A1=<n> G` is refused (TOO
+MANY PARAMETERS), so a move is REL, then GO; `DRT` and `HELP` are unknown; `STA A1` answers without a prompt, so
+the module reads the plain `STA`; `CHL A1` answers the bare number. Checked on this unit: VER, STA, CHL (query and
+set), POS, VEL (query), ACC, MPV, TYP, REL + GO, STO, the empty line. Not yet: VEL set, MON, MOF, JON, JOF, the
+RS-232 port.
+
+One Telnet session at a time: a TCP connection closed before the prompt arrived (`Test-NetConnection` to port 23,
+2026-12-23) left the 8752 refusing connections until a power cycle. The GUIs' Scan devices checks SOCKET addresses
+entered in the VISA boxes by such a bare TCP connect: when the module goes into a GUI, keep the 8752's address out
+of those boxes, or check it by reading the prompt.
+
+Verification:
+
+- `python OPTP_System/tests/test_newfocus_stage.py`: 36/36 against a fake 8752 on 127.0.0.1 that answers as this
+  unit did (addresses, queries, settings, moves with waiting and timeout, error answers, a reply split over two
+  packets, a late reply, two threads, close and reopen, a failed open, connection refused, the RS-232 code path
+  through pyserial's `socket://`). Six mutants each fail it: REL with G instead of GO, no lock, a late reply not
+  drained, status from `STA A1`, a failed open keeping its link, a move not waiting.
+- On this unit (2026-12-23, queries only): the module opened twice in a row (0.9 s and 1.4 s), read
+  `Version 1.3.1`, status 0x1C (motor on, not moving), channel 0, 1000 Hz on all three motors, POS 0, and closed.
+- First axis test (2026-12-23, agreed with the user, who watched the stages; script, not the module): motors A, B,
+  C each +1000 then -1000 steps at 1000 Hz. All three stages moved. The status bit "moving" cleared about 0.4 s
+  after GO (1000 steps at 1000 Hz should take about 1 s), and POS read 89 after +1000 and -89 after -1000; after a
+  channel change POS was 0 again.
+
+Open:
+
+- What POS counts on firmware 1.3.1, and whether a REL of n steps gives n steps (time a longer move and compare
+  with the stage).
+- The actuator model, and which stage each motor moves.
+- A GUI that uses the module.
