@@ -1,0 +1,634 @@
+"""THz Emission PIStage v2.4: Queue Conf. and negative rotary steps, with the real scan worker and fake
+instruments that record every move.
+
+1. The rotary step boxes take -99.99 .. 99.99 with 3 decimals (5.625 stays 5.625); every value in that
+   range fits the box (native platform, real fonts), and a configuration with a negative step validates.
+   The Queue Conf. button fits its text.
+2. Queue Conf. runs the chosen configuration files one after another, in file-name order (set2 before
+   set10), after one confirmation that lists them. Each file's iPos1, iRot1, iRot2 and Rotary2 step reach
+   its own .h5 file and the stages; AutoBlock passes before and blocks after every scan as without a
+   queue; all files go to the save folder of the first scan, also when the date folder changes; a ScanLog
+   line names each queued scan, and one the end of the queue. Two short scans with the same extra info
+   keep two files. Between two queued scans only Stop, Exit and the like can be used, a dialog open then
+   holds the next scan back, and Stop there ends the queue "after" the finished scan. A Run without a queue
+   still updates the date folder.
+3. The queue stops, with a ScanLog line naming the scan and the beam blocked, on: a NaN point in a
+   finished scan (failed move or failed lock-in read), Stop, a scan error (planned position outside the
+   travel), an exception in the scan, a failed Pass, a scan that cannot start (an instrument disconnected
+   after the queue started; a mail says so), and Exit. An invalid file, files that differ in AutoBlock or
+   in the Pass channel, a file whose instruments are not connected, or No in the confirmation start
+   nothing. Queueing a subset of the files starts from a chosen set.
+4. Beam history: every confirmed Pass and Block of a scan is a ScanLog line with the date (manual moves are
+   not). A Block that fails at the end of a scan is a ScanLog line, stops the queue, and the scan's result
+   (the mail subject) says "beam NOT blocked".
+
+    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.4]
+
+No hardware, no mail. Native platform with the window off screen (the text-fit checks need the real fonts).
+QSettings and data go to a temporary folder that is removed at the end.
+"""
+import importlib.util
+import json
+from datetime import datetime
+import os
+import shutil
+import sys
+import tempfile
+import time
+import types
+from pathlib import Path
+
+os.environ.setdefault('PYQTGRAPH_QT_LIB', 'PySide6')
+if importlib.util.find_spec('pipython') is None:  # PIStage imports the PI driver: import-only stand-in
+    pi = types.ModuleType('pipython')
+    pi.GCSDevice, pi.GCSError = object, type('GCSError', (Exception,), {})
+    pi.pitools = types.ModuleType('pipython.pitools')
+    pi.pitools.waitonreferencing = lambda *args, **kwargs: None
+    sys.modules['pipython'], sys.modules['pipython.pitools'] = pi, pi.pitools
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
+       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.4.py')
+os.chdir(SRC.parent)
+sys.path.insert(0, str(SRC.parent))
+source = SRC.read_text(encoding='utf-8-sig')
+ns = {'__file__': str(SRC), '__name__': 'thz_queue_test'}
+exec(compile(source[:source.rindex('app = QApplication()')], str(SRC), 'exec'), ns)
+
+import h5py
+import numpy as np
+from PySide6.QtCore import QPoint, QSettings, Qt
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
+
+REAL = sys.__stdout__
+TMP = Path(tempfile.mkdtemp(prefix='thz_queue_'))
+ns['QSettings'] = lambda org, name: QSettings(str(TMP / f'{org}.{name}.ini'), QSettings.IniFormat)
+SCENARIO = ['init']
+folder_calls = []
+
+
+def data_folder(self):
+    """A new date folder on every call, as when a scan starts after midnight."""
+    folder = TMP / f'{SCENARIO[0]}_day{len(folder_calls) + 1}'
+    folder.mkdir(exist_ok=True)
+    folder_calls.append(folder)
+    self.dataSave_path = str(folder)
+    self.ui.dataSavePath.setText(str(folder))
+    return str(folder)
+
+
+def no_mail(*args, **kwargs):
+    raise RuntimeError('no mail in this test')
+
+
+ns['moSys'].setup_data_folder = data_folder
+ns['list_mail_accounts'] = lambda *args, **kwargs: []
+ns['verify_mail_account'] = ns['send_mail'] = no_mail
+ns['print'] = lambda *args, **kwargs: None  # the module's prints stay out of the report
+warnings, questions, ANSWER = [], [], [QMessageBox.Yes]
+QMessageBox.warning = staticmethod(lambda *args, **kwargs: warnings.append(args[2]))
+QMessageBox.question = staticmethod(lambda *args, **kwargs: (questions.append(args[2]), ANSWER[0])[1])
+
+app = QApplication.instance() or QApplication([])
+m = ns['moSys']()
+ui = m.ui
+ui.setAttribute(Qt.WA_DontShowOnScreen, True)
+ui.show()
+for _ in range(5):
+    app.processEvents()
+results = []
+
+
+def report(msg):
+    REAL.write(msg + "\n")
+    REAL.flush()
+
+
+def check(label, condition, detail=''):
+    results.append(bool(condition))
+    report(('PASS ' if condition else 'FAIL ') + label + ('' if condition or not detail else f'  [{detail}]'))
+
+
+calls = []  # (device, target) of every move, in order
+
+
+class Stage1:
+    """Like physik_E861: move_to() returns the measured position."""
+    def __init__(self, delay=0.0):
+        self.pos, self.delay = 10.0, delay
+
+    def move_to(self, target):
+        calls.append(('stage1', target))
+        time.sleep(self.delay)
+        self.pos = target
+        return target
+
+    def position(self):
+        return self.pos
+
+    def travel_limits(self):
+        return 0.0, 1000.0
+
+
+class Axis:
+    """Like thorlabs_RotaryStage: move_to() returns nothing, position() reads back; a 360 deg axis wraps,
+    any other refuses targets outside its travel. fail_on: 1-based move_to calls that raise."""
+    def __init__(self, name, low, high, fail_on=()):
+        self.name, self.low, self.high, self.pos = name, low, high, low
+        self.fail_on, self.attempts = set(fail_on), 0
+
+    def resolve_target(self, target):
+        if self.high - self.low == 360:
+            return target % 360
+        if not self.low <= target <= self.high:
+            raise ValueError(f'{target} outside {self.low} .. {self.high}')
+        return target
+
+    def move_to(self, target):
+        self.attempts += 1
+        calls.append((self.name, target))
+        if self.attempts in self.fail_on:
+            raise RuntimeError('simulated move failure')
+        self.pos = self.resolve_target(target)
+
+    def position(self):
+        return self.pos
+
+    def travel_limits(self):
+        return self.low, self.high
+
+
+class Lockin:
+    """fail_on: 1-based SNAP? reads that raise (a GPIB timeout)."""
+    def __init__(self, fail_on=()):
+        self.fail_on, self.snaps = set(fail_on), 0
+
+    def snap(self, *params):
+        self.snaps += 1
+        if self.snaps in self.fail_on:
+            raise RuntimeError('simulated GPIB timeout')
+        return [1.0, -1.0][:len(params)]
+
+
+class FlipMount:
+    """Like thorlabs_MFF02: positions 1 and 2 (CH1 passes). pass_fail_on / block_fail_on: 1-based moves to pass /
+    to block that do not arrive."""
+    def __init__(self, pass_fail_on=(), block_fail_on=()):
+        self.pos, self.pass_fail_on, self.block_fail_on, self.passes, self.blocks = 2, set(pass_fail_on), set(block_fail_on), 0, 0
+
+    def move_to(self, target):
+        calls.append(('flipmount', target))
+        if target == 1:
+            self.passes += 1
+            if self.passes in self.pass_fail_on:
+                return
+        else:
+            self.blocks += 1
+            if self.blocks in self.block_fail_on:
+                return
+        self.pos = target
+
+    def position(self):
+        return self.pos
+
+
+POINTS = 5  # Stage1 points per angle
+CFG = TMP / 'configs'
+CFG.mkdir()
+
+
+mails = []  # results of every Notify call (the real mail is not sent)
+FAKE_FM = [None]  # the flip mount fake of the current scenario
+m.send_scan_notification = lambda result, block, scan=True: mails.append((result, scan))
+real_move = m.move_active_stages
+
+
+def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=(), crash_at_irot2=None, block_fail_on=()):
+    SCENARIO[0] = name
+    ui.scanMode.setCurrentText('THz_Scan')
+    for box in ('activeStage1', 'activeRot1', 'activeRot2', 'activeLockin1', 'activeFlipMount', 'AutoBlock'):
+        getattr(ui, box).setChecked(True)
+    # independent rotaries: the filter has 1 state and the plate 2 (coupled mode needs equal numbers)
+    for box in ('activeStage2', 'activeRot3', 'activeLockin2', 'activeiTC', 'ScanT', 'activePowerMeter', 'pmRecord',
+                'pol_cali_mode', 'Rot_stages_couple', 'realtimeDisp1', 'realtimeDisp2'):
+        getattr(ui, box).setChecked(False)
+    ui.fmPassCh.setCurrentIndex(0)
+    ui.wait1.setValue(0)
+    ui.wait2.setValue(0)
+    for box in ('scanRepNO1', 'scanRepNO2', 'ScanRepNO_R1', 'ScanRepNO_R2'):
+        getattr(ui, box).setValue(1)
+    ui.stage1Step1.setValue(1)
+    ui.stage1Step1NO.setValue(POINTS)
+    ui.stage1Step2NO.setValue(0)
+    ui.stage1Step3NO.setValue(0)
+    ui.rotary1StepNO.setValue(1)
+    ui.rotary2StepNO.setValue(2)
+    m.cali_table = None
+    m.stage1, m.stage2 = Stage1(stage_delay), None
+    m.rotary1 = Axis('rotary1', 0.0, 50.0)  # the filter slide (MTS50)
+    m.rotary2 = Axis('rotary2', 0.0, 360.0, rot2_fail_on)  # the half-wave plate (PRM1)
+    m.rotary3 = None
+    m.lockin1, m.lockin2 = Lockin(read_fail_on), None
+    m.flipmount = FAKE_FM[0] = FlipMount(pass_fail_on, block_fail_on)  # kept: the check reads the fake even if the GUI dropped it
+    m.powermeter = m.mercuryiTC = None
+    m.is_custom_save_path = False
+
+    def move(targets):  # crash_at_irot2: a driver exception that the scan does not catch (positioning move)
+        if crash_at_irot2 is not None and targets[3] == crash_at_irot2:
+            raise RuntimeError('simulated driver crash')
+        return real_move(targets)
+    m.move_active_stages = move
+    calls.clear(); warnings.clear(); questions.clear(); folder_calls.clear(); mails.clear()
+
+
+def config(name, ipos1, irot1, irot2, step2, ext, **changes):
+    """Export the UI as a configuration (the real Exp. Conf. path), then apply changes to its parameters."""
+    ui.iPos1.setValue(ipos1); ui.iRot1.setValue(irot1); ui.iRot2.setValue(irot2); ui.rotary2Step.setValue(step2)
+    ui.ext_info.setText(ext)
+    path = Path(m.export_scan_config(str(CFG / name)))
+    if changes:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+        payload['parameters'].update(changes)
+        path.write_text(json.dumps(payload, indent=2), encoding='utf-8')
+    return path
+
+
+def wait_idle(timeout=60.0):
+    """Process events until no queue and no scan runs (the next queued scan starts from a zero timer)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        app.processEvents()
+        thread = m.scan_Thread
+        if not getattr(m, '_scan_queue_total', 0) and not m._scanning and (thread is None or not thread.isRunning()):
+            for _ in range(5):
+                app.processEvents()
+            return True
+        time.sleep(0.005)
+    return False
+
+
+def run_queue(paths):
+    """Queue the files with the Queue Conf. button (the file dialog returns them in the given order)."""
+    QFileDialog.getOpenFileNames = staticmethod(lambda *args, **kwargs: ([str(p) for p in paths], 'JSON (*.json)'))
+    ui.queueScanConfig.click()
+    return wait_idle()
+
+
+def files():
+    return sorted(TMP.glob(f'{SCENARIO[0]}_day*/*.h5'), key=lambda p: p.stat().st_mtime)
+
+
+def scanlog():
+    return "\n".join(p.read_text(encoding='utf-8') for p in TMP.glob(f'{SCENARIO[0]}_day*/ScanLog_*.txt'))
+
+
+def moves(device):
+    out = []
+    for dev, target in calls:
+        if dev == device and (not out or out[-1] != target):  # consecutive repeats count once
+            out.append(target)
+    return out
+
+
+def scenario(title, body):
+    try:
+        body()
+    except Exception as e:
+        check(f'{title}: runs', False, f'{type(e).__name__}: {e}')
+
+
+# ---- 1. step boxes, button ----
+def static_checks():
+    box = ui.rotary2Step
+    check('window title names the file version', SRC.stem.split('_')[-1] in ui.windowTitle(), ui.windowTitle())
+    for n in (1, 2, 3):
+        b = getattr(ui, f'rotary{n}Step')
+        kept = []
+        for value in (-22.5, 5.625):
+            b.setValue(value)
+            kept.append(b.value())
+        check(f'rotary{n}Step keeps -22.5 and 5.625 {kept} (range {b.minimum()} .. {b.maximum()}, {b.decimals()} decimals)',
+              kept == [-22.5, 5.625] and b.minimum() == -99.99 and b.maximum() == 99.99 and b.decimals() == 3)
+    fits = {}
+    for n in (1, 2, 3):
+        b = getattr(ui, f'rotary{n}Step')
+        for value in (-22.5, -99.99, 5.625, -5.625, 99.99):  # as the box shows them after setValue
+            b.setValue(value)
+            le = b.lineEdit()
+            text = le.text()
+            le.setCursorPosition(len(text))
+            mid = le.height() // 2
+            fits[f'{n}:{text}'] = (b.value() == value and le.cursorPositionAt(QPoint(3, mid)) == 0
+                                   and le.cursorPositionAt(QPoint(le.width() - 3, mid)) == len(text))
+        b.setValue(0.3)
+    widths = [getattr(ui, f'rotary{n}Step').width() for n in (1, 2, 3)]
+    check(f'every step value -99.99 .. 99.99 is kept and fits the step boxes ({widths} px)', all(fits.values()),
+          {k: v for k, v in fits.items() if not v} or fits)
+    setup('static')
+    payload = m.collect_scan_config()
+    payload['parameters']['rotary2Step'] = -22.5
+    try:
+        m.validate_scan_config(payload, str(CFG))
+        ok, detail = True, ''
+    except Exception as e:
+        ok, detail = False, str(e)
+    check('a configuration with Rotary2 step -22.5 validates', ok, detail)
+    b = ui.queueScanConfig
+    check(f'Queue Conf. button: text fits ({b.sizeHint().width()} <= {b.width()} px), tooltip set',
+          b.text() == 'Queue Conf.' and b.sizeHint().width() <= b.width() and 'Queue Conf.' in b.toolTip())
+
+
+scenario('static', static_checks)
+
+
+# ---- 2. a complete queue ----
+def complete_queue():
+    setup('complete')
+    a = config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA')
+    b = config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB')
+    c = config('q_set10.json', 10.0, 5.0, 135.0, -22.5, 'setC')
+    folder_calls.clear()
+    idle = run_queue([c, a, b])  # the dialog's order is not the run order
+    check('confirmation lists the files in file-name order (set2 before set10)',
+          questions and '1. q_set1.json\n2. q_set2.json\n3. q_set10.json' in questions[-1], questions[-1:] or 'no dialog')
+    check('the queue ends by itself', idle and not warnings, warnings)
+    h5 = files()
+    check('three data files', len(h5) == 3, [p.name for p in h5])
+    expected = [('setA', 10.0, 5.0, 45.0, 22.5), ('setB', 12.0, 30.0, 56.25, 22.5), ('setC', 10.0, 5.0, 135.0, -22.5)]
+    seen = []
+    for path in h5:
+        with h5py.File(path, 'r') as f:
+            seen.append((next((e for e in ('setA', 'setB', 'setC') if e in path.name), path.name),
+                         float(f['iPos1'][()]), float(f['iRot1'][()]), float(f['iRot2'][()]),
+                         float(f['rotary2_array'][()][0][0]), int(np.isnan(f['lockin1_X'][()]).sum())))
+    check('each file carries its own iPos1, iRot1, iRot2 and Rotary2 step, without NaN',
+          [s[:5] for s in seen] == expected and all(s[5] == 0 for s in seen), seen)
+    check('half-wave plate moves 45, 67.5 | 56.25, 78.75 | 135, 112.5 (negative step)',
+          moves('rotary2') == [45.0, 67.5, 56.25, 78.75, 135.0, 112.5], moves('rotary2'))
+    check('filter moves 5 | 30 | 5', moves('rotary1') == [5.0, 30.0, 5.0], moves('rotary1'))
+    check('AutoBlock passes before and blocks after every scan', moves('flipmount') == [1, 2, 1, 2, 1, 2],
+          moves('flipmount'))
+    check('all files in the folder of the first scan, though the date folder changed',
+          len(folder_calls) == 1 and all(p.parent == folder_calls[0] for p in h5), [str(p) for p in folder_calls])
+    log = scanlog()
+    check('ScanLog names each queued scan and the end of the queue',
+          all(f'Queue scan {k}/3 ({n})' in log for k, n in ((1, 'q_set1.json'), (2, 'q_set2.json'), (3, 'q_set10.json')))
+          and 'Queue finished: all 3 queued scans have run' in log)
+    check('controls enabled after the queue', ui.runButton.isEnabled() and ui.queueScanConfig.isEnabled())
+    today = datetime.now().strftime('%Y-%m-%d')
+    passes = log.count(f'Beam PASS (flip mount position 1), {today}')
+    blocks = log.count(f'Beam BLOCK (flip mount position 2), {today}')
+    check(f'ScanLog has every Pass and Block with the date ({passes} Pass, {blocks} Block lines)', passes == 3 and blocks == 3)
+    before = scanlog().count('Beam ')
+    m.set_flipmount_blocked(True)  # a manual move (no scan thread)
+    for _ in range(5):
+        app.processEvents()
+    check('a manual flip mount move writes no ScanLog line', scanlog().count('Beam ') == before)
+    before = len(folder_calls)
+    m.runScan()
+    wait_idle()
+    check('a Run without a queue still updates the date folder', len(folder_calls) == before + 1, folder_calls)
+    setup('subset')
+    idle = run_queue([b, c])  # go on from a chosen set
+    log = scanlog()
+    check('queueing a subset runs only those files, numbered from 1',
+          idle and len(files()) == 2 and 'Queue scan 1/2 (q_set2.json)' in log and 'Queue scan 2/2 (q_set10.json)' in log,
+          [p.name for p in files()])
+
+
+scenario('complete', complete_queue)
+
+
+# ---- 3. what stops the queue ----
+def stop_case(name, label, expect_files, expect_log, setup_kwargs=None, configs=None, during=None):
+    setup(name, **(setup_kwargs or {}))
+    paths = configs() if configs else [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'),
+                                       config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB'),
+                                       config('q_set3.json', 10.0, 5.0, 135.0, -22.5, 'setC')]
+    if during:
+        QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([str(p) for p in paths], 'JSON (*.json)'))
+        ui.queueScanConfig.click()
+        during()
+        idle = wait_idle()
+    else:
+        idle = run_queue(paths)
+    log = scanlog()
+    check(f'{label}: queue stops ({len(files())} file(s)), ScanLog: "{expect_log}"',
+          idle and len(files()) == expect_files and expect_log in log,
+          f'files {[p.name for p in files()]}; log lines: '
+          + ' | '.join(l for l in log.splitlines() if 'Queue' in l))
+    check(f'{label}: beam blocked at the end', FAKE_FM[0].pos == 2, moves('flipmount'))
+    return log
+
+
+scenario('nan', lambda: stop_case(
+    'nan', 'NaN point (failed move) in scan 2', 2, 'Queue stopped at scan 2/3 (q_set2.json): 1 NaN point(s) in',
+    setup_kwargs={'rot2_fail_on': (4,)}))  # Rotary2 moves: 45 (start), 67.5 | 56.25 (start), 78.75 fails
+
+
+def press_stop():
+    deadline = time.monotonic() + 10
+    while not (m._scanning and len(calls) > 3) and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.005)
+    check('Queue Conf. is disabled during a scan', not ui.queueScanConfig.isEnabled())
+    m.stopscan()
+
+
+scenario('stop', lambda: stop_case(
+    'stop', 'Stop during scan 1', 1, 'Queue stopped at scan 1/3 (q_set1.json): stopped by user; 2 queued scan(s) not run',
+    setup_kwargs={'stage_delay': 0.03}, during=press_stop))
+scenario('error', lambda: stop_case(
+    'error', 'scan error in scan 2 (filter target 60 outside 0 .. 50)', 2,
+    'Queue stopped at scan 2/3 (q_set2.json): scan error:',
+    configs=lambda: [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'),
+                     config('q_set2.json', 12.0, 60.0, 56.25, 22.5, 'setB'),
+                     config('q_set3.json', 10.0, 5.0, 135.0, -22.5, 'setC')]))
+scenario('pass', lambda: stop_case(
+    'pass', 'failed Pass in scan 2', 1,
+    'Queue stopped at scan 2/3 (q_set2.json): scan aborted (AutoBlock could not let the beam pass)',
+    setup_kwargs={'pass_fail_on': (2,)}))
+
+
+scenario('nan_read', lambda: stop_case(
+    'nan_read', 'NaN point (failed lock-in read) in scan 2', 2, 'Queue stopped at scan 2/3 (q_set2.json): 1 NaN point(s) in',
+    setup_kwargs={'read_fail_on': (2 * POINTS + 3,)}))
+scenario('crash', lambda: stop_case(
+    'crash', 'exception in scan 2 (driver crash)', 2,
+    'Queue stopped at scan 2/3 (q_set2.json): scan error: simulated driver crash',
+    setup_kwargs={'crash_at_irot2': 56.25}))
+
+
+def disconnect_after_scan_1():
+    deadline = time.monotonic() + 20
+    while not (len(files()) == 1 and not m._scanning) and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.005)
+    m.rotary2 = None  # the plate's controller is gone before scan 2 starts (1.1 s after scan 1)
+
+
+def cannot_start():
+    stop_case('start', 'scan 2 cannot start (Rotary2 disconnected after scan 1)', 1,
+              'Queue stopped at scan 2/3 (q_set2.json): the scan could not start: instruments not ready: Rotary2; '
+              '2 queued scan(s) not run', during=disconnect_after_scan_1)
+    check('scan that cannot start: a warning names the scan, and a mail says the queue stopped',
+          any('2/3 (q_set2.json) could not start' in w for w in warnings)
+          and any(r.startswith('Queue stopped at scan 2/3') and not scan for r, scan in mails), (warnings, mails))
+
+
+scenario('start', cannot_start)
+
+
+def same_extra_info():
+    setup('samename')
+    paths = [config('q_same1.json', 10.0, 5.0, 45.0, 22.5, 'same'), config('q_same2.json', 12.0, 30.0, 56.25, 22.5, 'same')]
+    while datetime.now().microsecond > 50_000:  # start just after a full second: without a gap both names would match
+        time.sleep(0.001)
+    idle = run_queue(paths)
+    with_values = []
+    for path in files():
+        with h5py.File(path, 'r') as f:
+            with_values.append(float(f['iPos1'][()]))
+    check('two short queued scans with the same extra info keep two files', idle and sorted(with_values) == [10.0, 12.0],
+          [p.name for p in files()])
+
+
+scenario('samename', same_extra_info)
+
+
+def end_block_fails():
+    setup('endblock', block_fail_on=(1,))  # the Block at the end of scan 1 does not arrive
+    paths = [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'), config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB'),
+             config('q_set3.json', 10.0, 5.0, 135.0, -22.5, 'setC')]
+    idle = run_queue(paths)
+    log = scanlog()
+    check('a failed Block at the end of scan 1: ScanLog line, the queue stops, the result says "beam NOT blocked"',
+          idle and len(files()) == 1 and 'Beam BLOCK FAILED: flip mount did not reach position 2' in log
+          and 'Queue stopped at scan 1/3 (q_set1.json): the beam could not be blocked at the end of the scan' in log
+          and any(r == 'Scan finished - beam NOT blocked' for r, _ in mails),
+          ([p.name for p in files()], [l for l in log.splitlines() if 'Beam' in l or 'Queue' in l], mails))
+
+
+scenario('endblock', end_block_fails)
+
+
+def wait_for_gap():
+    """Wait until scan 1 has ended and scan 2 is due (the 1.1 s between two queued scans)."""
+    deadline = time.monotonic() + 20
+    while not (len(files()) == 1 and not m._scanning and m._scan_queue_total) and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.002)
+    return len(files()) == 1 and not m._scanning and bool(m._scan_queue_total)
+
+
+def between_scans():
+    setup('gap')
+    paths = [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'), config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB'),
+             config('q_set3.json', 10.0, 5.0, 135.0, -22.5, 'setC')]
+    QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([str(p) for p in paths], 'JSON (*.json)'))
+    ui.queueScanConfig.click()
+    in_gap = wait_for_gap()
+    blocked = {n: getattr(ui, n).isEnabled() for n in ('runButton', 'queueScanConfig', 'importScanConfig', 'connectInstr',
+                                                         'closeInstr', 'stopButton', 'exitApp')}
+    check('between two queued scans: Run, Queue Conf., Imp. Conf., Conn./Close Instr. disabled; Stop and Exit enabled',
+          in_gap and blocked == {'runButton': False, 'queueScanConfig': False, 'importScanConfig': False,
+                                 'connectInstr': False, 'closeInstr': False, 'stopButton': True, 'exitApp': True}, blocked)
+    warnings.clear()
+    m.queue_scan_configs([str(p) for p in paths])
+    check('a second queue is refused while one runs', any('another queue' in w for w in warnings), warnings)
+    dialog = QDialog(ui)
+    dialog.setAttribute(Qt.WA_DontShowOnScreen, True)
+    dialog.setWindowModality(Qt.ApplicationModal)
+    dialog.show()
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.005)
+    held = len(files()) == 1 and not m._scanning
+    dialog.close()
+    idle = wait_idle()
+    check('a dialog open between two queued scans holds the next one back; after it closes the queue goes on',
+          held and idle and len(files()) == 3, (held, [p.name for p in files()]))
+
+    setup('gapstop')
+    paths = [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'), config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB'),
+             config('q_set3.json', 10.0, 5.0, 135.0, -22.5, 'setC')]
+    QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([str(p) for p in paths], 'JSON (*.json)'))
+    ui.queueScanConfig.click()
+    in_gap = wait_for_gap()
+    m.stopscan()
+    idle = wait_idle()
+    log = scanlog()
+    check('Stop between two queued scans: "Queue stopped after scan 1/3", no second scan, controls back, a mail',
+          in_gap and idle and len(files()) == 1
+          and 'Queue stopped after scan 1/3 (q_set1.json): stopped by user; 2 queued scan(s) not run' in log
+          and ui.runButton.isEnabled() and any(r.startswith('Queue stopped after scan 1/3') for r, _ in mails),
+          (in_gap, [p.name for p in files()], [l for l in log.splitlines() if 'Queue' in l]))
+    check('Stop between two queued scans: beam blocked', FAKE_FM[0].pos == 2, moves('flipmount'))
+
+
+scenario('gap', between_scans)
+
+
+def refused():
+    setup('refused')
+    good = config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA')
+    broken = CFG / 'q_broken.json'
+    broken.write_text('{"format": "THz_Emission.scan_config"', encoding='utf-8')
+    run_queue([good, broken])
+    check('an invalid file starts nothing, and the warning names it',
+          not files() and not getattr(m, '_scan_queue_total', 1) and any('q_broken.json' in w for w in warnings), warnings)
+    warnings.clear()
+    other = config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB', AutoBlock=False)
+    run_queue([good, other])
+    check('files that differ in AutoBlock start nothing', not files() and any('AutoBlock' in w for w in warnings), warnings)
+    warnings.clear()
+    other = config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB', fmPassCh=ui.fmPassCh.itemText(1))
+    run_queue([good, other])
+    check('files that differ in the Pass channel start nothing', not files() and any('Pass channel' in w for w in warnings),
+          warnings)
+    warnings.clear()
+    other = config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB', activeRot3=True)
+    run_queue([good, other])
+    check('a file whose instrument is not connected (Rotary3) starts nothing, before the first scan',
+          not files() and any('q_set2.json: instruments not ready: Rotary3' in w for w in warnings), warnings)
+    ANSWER[0] = QMessageBox.No
+    run_queue([good])
+    ANSWER[0] = QMessageBox.Yes
+    check('No in the confirmation starts nothing', not files() and not m._scanning)
+
+
+scenario('refused', refused)
+
+
+def exit_during_queue():
+    setup('exit', stage_delay=0.03)
+    paths = [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'), config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB')]
+    m.closeInstruments = lambda only_active=True: None
+    QApplication.quit = staticmethod(lambda: None)
+    QFileDialog.getOpenFileNames = staticmethod(lambda *a, **k: ([str(p) for p in paths], 'JSON (*.json)'))
+    ui.queueScanConfig.click()
+    deadline = time.monotonic() + 10
+    while not (m._scanning and len(calls) > 3) and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(0.005)
+    m.exitApp()
+    idle = wait_idle()
+    check('Exit during scan 1: the queue stops, scan 2 does not start, beam blocked',
+          idle and len(files()) == 1 and 'Queue stopped at scan 1/2 (q_set1.json): program exit' in scanlog()
+          and FAKE_FM[0].pos == 2, [p.name for p in files()])
+    ui.setEnabled(True)
+
+
+scenario('exit', exit_during_queue)
+
+passed = sum(results)
+report(f"RESULT {Path(__file__).name} on {SRC.name}: {passed}/{len(results)} passed")
+try:
+    m.stop_console_mirror()
+except Exception:
+    pass
+ui.close()
+shutil.rmtree(TMP, ignore_errors=True)
+REAL.flush()
+os._exit(0 if passed == len(results) else 1)

@@ -1011,3 +1011,92 @@ This document records the overall development and debugging history for the THz 
   - v2.3 loaded off screen with empty temporary settings (no registry, no device scan, no mail account): `Rot1_res` shows `27004364` before and `27255354` after the change; the other serial boxes unchanged;
   - `test_thz_notify.py THz_emission_system/THz_emission_system_PIStage_v2.3.py` 29/29; the .ui keeps CRLF, a one-line diff.
 - Not checked: homing Rotary1 with the GUI. The first Conn. Instr. with Rotary1 on 27255354 (2026-12-24 18:12) failed with "Move failed to complete in time" after the 60 s homing wait (`Home(60000)`, the window does not respond during that wait); the controller stayed on USB. Kinesis has `PRM1/M-Z8` (a rotation stage: 0 .. 360 deg, homing at 10 deg/s) stored for 27255354 in `C:\ProgramData\Thorlabs\MotionControl\ThorlabsDeviceConfiguration.xml`, so the linear stage is driven with a rotation stage's conversion, travel and homing parameters (the connect printed "Travel 0.0 .. 360.0 deg"), and `resolve_target()` treats the axis as a full turn; with a Z8 motor that is about 0.056 mm per "deg" and about 0.56 mm/s homing. At 18:40 the stage type of 27255354 was changed to `MTS50/M-Z8` in Kinesis (0 .. 50 mm, homing at 1.0 mm/s with a 1.0 mm zero offset). At 18:41 v2.3 connected Rotary1 with "Travel 0.0 .. 50.0 deg" (the driver always prints "deg"; the values are mm) and skipped the homing move because the axis already reported homed; the scans at 18:45, 18:58, 19:01 and 19:02 finished. Still open: if that homed state comes from the 18:12 command (`close()` does not stop a running home, so the controller can finish it after the timeout), the zero lies about 0.22 mm from the limit switch (PRM1-Z8's 4.0 deg offset) instead of 1.0 mm until Rotary1 is homed again with the new setting; the Rotary1 boxes still say deg.
+
+### PIStage v2.4 - Queue Conf. (several saved scan configurations in a row) and negative rotary steps
+- Date: 2026-12-24
+- Main change: **Queue Conf.** runs several saved scan configurations (Exp. Conf. files) one after another without a person, one data file each, and stops at the first scan that does not end cleanly. The three rotary step boxes take negative steps. Requested by the user for the LiNbO3 1300 nm half-wave-plate series (16 sets of 4 angles). The measurement session's spec: the order of the sets and of the angles is part of the measurement, so a broken set must be repeated in its place.
+- Details:
+  - Queue Conf. (`queueScanConfig`, after Exp. Conf., same size and look, standard play icon): the files picked in the dialog run in file-name order, numbers compared by value (set2 before set10), listed in one Yes / No confirmation.
+  - Before the first scan starts, every file is read and validated with the Imp. Conf. check (`validate_scan_config`). The instruments it ticks must be connected: `check_instruments_ready` now takes a configuration's parameters as well as the UI.
+  - All files must also agree on AutoBlock and the Pass channel. Otherwise a scan would measure behind the beam that the previous scan blocked at its end, or block it by "passing".
+  - The travel and the plan of each scan are checked when it starts, as for any Run.
+  - Each queued scan is applied with the Imp. Conf. code (`apply_scan_config`) and started with `runScan()` 1.1 s after the previous scan thread has ended (`on_scan_thread_finished`, single-shot timer).
+  - The gap keeps the finished thread from being replaced inside its own signal. It also keeps two short scans with the same mode and extra info from getting the same file name: names count seconds, and the second file would overwrite the first (found by the review with instant fakes).
+  - Between two queued scans the controls stay as during a scan: only Stop, Exit, Screenshot, Exp. Conf., Clear Display, the realtime T / PM displays and F. Min / F. Max can be used. So no Run, Imp. Conf., Queue Conf. or Conn. / Close Instr. can get in between.
+  - A modal dialog open at that moment (the Stop or Exit question, a file dialog) holds the next scan back until it closes; this is checked every 200 ms. Answering Yes to Stop or Exit then logs `Queue stopped after scan k/N` and gives the controls back.
+  - A second queue is refused while one runs.
+  - ScanLog lines:
+    - in each queued scan's block: `Queue scan k/N (<file>): <path>`;
+    - at the end of a complete queue: `Queue finished: all N queued scans have run`;
+    - when the queue stops: `Queue stopped at scan k/N (<file>): <reason>; m queued scan(s) not run`.
+  - The queue stops on:
+    - Stop (confirmed);
+    - a scan error, also an exception in the scan thread;
+    - an abort: a failed Pass, a failed temperature stabilization;
+    - a finished scan whose active lock-in X data hold a NaN point (failed move or read). The scan's data files are read back read-only after it ended;
+    - a next scan that cannot start: its file cannot be applied, or an instrument is no longer connected. This is checked before `runScan()`, so runScan's own blocking warning does not appear;
+    - Exit.
+  - A stop of a running or finished scan goes into that scan's block, so its Notify mail carries it. A stop between scans gets a Notify mail of its own (`send_scan_notification(..., scan=False)`: subject `[title] Queue stopped ...`, no ScanLog part). To go on, queue the files from that scan on.
+  - AutoBlock is unchanged: Pass before each data file, Block at the end of every scan. The beam is therefore blocked between queued scans and whenever the queue stops.
+  - Save folder: queued scans 2..N skip `setup_data_folder()` in `runScan()`, so they keep the folder of the first one, also after midnight. A Run without a queue and a custom folder (Browse) work as before. The ScanLog file name still follows the date.
+  - Negative steps: rotary1Step / rotary2Step / rotary3Step take -99.99 .. 99.99. The minimum was 0; the maximum stays Qt's default 99.99, and the boxes keep 3 decimals.
+  - "-22.500" is 38 px wide and does not fit the 48 px box (36 px for the text), so the three boxes are now 52 px wide (maximumSize). Nothing else in the rotary groups moved: all their widgets were compared at the opening size, the minimum size and 1920 x 1032.
+  - A first version had 2 decimals instead. The review found that it refused 5.625 (360/64) and 1 um steps on Rotary1 (now the MTS50 filter slide, in mm), so it was withdrawn before use.
+  - The planner (`build_step_array`, `ScanPlanner`) and the travel check already handled negative steps: full turns wrap, other travels refuse targets outside.
+  - Window: minimum size 1551 x 994 and opening size 1661 x 994, both unchanged. The new button is 110 px (size hint 108) at all three sizes.
+  - Code touched:
+    - new: `queue_scan_configs`, `start_next_queued_scan`, `stop_scan_queue`, `count_nan_points`;
+    - `check_instruments_ready`: optional parameters;
+    - `runScan`: folder rule, data file list;
+    - `_execute_scan_logic`: one line, which records each data file;
+    - `on_scan_finished`, `on_handle_scan_error`, `on_scan_thread_finished`, `stopscan`, `exitApp`: queue stop and continue lines;
+    - `send_scan_notification`: optional `scan=False` for the queue-stop mail.
+  - The scan steps, AutoBlock, the data file layout and the file names are unchanged.
+  - Found, NOT changed:
+    1. Coupled rotary mode needs the same number of states on every active rotary. A set with the filter (Rotary1, 1 state) and the plate (Rotary2, 4 states) must therefore run with Rot. couple unticked (Cartesian product).
+    2. A failed move during the positioning before a scan's first point is ignored, as before. The first point moves again, so it is not a NaN point.
+    3. With Manu. Cali., Rotary2 targets outside the calibration table are clamped by `np.interp` in the shared `scan_func_core.py`. This existed before for targets above 360; negative steps from a small start angle now reach it too.
+    4. A failed Block at the end of a scan only prints a warning, and the queue goes on, as for a single Run. Changed in the in-place entry below.
+    5. A scan's "Notification mail sent / NOT sent" note arrives when the mail is out, usually after the next queued scan has opened its ScanLog block (1.1 s later). It is then written into that block and its mail.
+    6. Closing the window with X between two queued scans ends the queue without a "Queue stopped" line or mail. X also leaves the instruments open and a running scan unstopped, as before; Exit does it properly.
+    7. On Exit, the queue-stop mail is sent on a background thread just before the program quits, so it can be cut off, like the scan-end mail on Exit in v2.3.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - New `OPTP_System/tests/test_thz_queue.py`: 47/47 on v2.4. It runs the real scan worker with a fake PI stage, Kinesis axes, lock-in and flip mount.
+  - The same test on v2.3: 1/19. Negative steps are refused, and the queue scenarios end at the missing Queue Conf. button.
+  - Line-removal variants of v2.4, one new line or condition removed each time. Each fails its own checks:
+    - data file list 34/35, stop at a scan's end 33/35, stop on a scan error 34/35, Stop 34/35, Exit 34/35;
+    - folder rule 34/35, timer for the next scan 21/35, natural sort 29/35, AutoBlock agreement 33/35;
+    - after review round 1: Pass channel agreement 39/42, readiness check of every file 40/42, readiness from the file instead of the UI 40/42, 1.1 s gap 41/42, mail of a stop between scans 41/42, end-of-queue line 41/42;
+    - after review round 2: controls kept between scans 46/47, holding the next scan while a dialog is open 46/47, refusing a second queue 45/47, "after" for a stop between scans 46/47, controls back after a stop between scans 38/47, 1.1 s gap 46/47 (now certain: the check starts just after a full second).
+  - With the path of v2.4:
+    - `test_thz_v19_point_io` 44/44, `test_thz_notify` 29/29, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19;
+    - `test_thz_v13_layout` 25/25 (v2.3 also 25/25), `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27;
+    - `test_v43_live_process_file`: all checks passed.
+  - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader.
+  - Independent review by fresh Claude agents (Codex paused until 2026-12-25 09:00 by the user's instruction):
+    - round 1 found the Pass channel gap, the 2-decimal regression, the 1 s file name collision, the readiness check made only at each scan's turn, and the missing mail between scans. All are fixed above. It also found items 3-5 of "Found, NOT changed";
+    - round 2 found that during the 1.1 s gap every control was enabled. A Stop or Exit dialog let the next scan start inside it, a second queue replaced the first, Run interleaved, and Close Instr. could close the instruments under the next scan and leave the beam open. It also found the same-name check passing only by chance, the queue-stop mail taking its subject from the last scan, and the text-fit check covering one box. All are fixed above;
+    - round 3: nothing serious; three low points, items 5-7 of "Found, NOT changed".
+  - Not checked:
+    - real instruments, that is, the three-set trial at the lab before the 16 sets: each file's own iPos1, iRot1, plate start and step, the filter and the blocker really moving, Stop in the middle;
+    - a queue across midnight in real time;
+    - opening and saving the .ui in Designer;
+    - a second Qt version (the PATH python now has PySide6 6.11.0 too).
+
+### PIStage v2.4 - flip mount moves in the ScanLog; a failed Block at the end stops the queue (in place)
+- Date: 2026-12-24
+- Main change: every Pass and Block of the flip mount during a scan, and every failed move, is now a ScanLog line with the date. A Block that fails at the end of a scan is logged, stops a running queue, and the scan's result and Notify subject say "beam NOT blocked". Requested by the user after the flip mount analysis (its first two recommendations), before v2.4 was used in the lab.
+- Details:
+  - Before: the moves were only printed (Live Process, no time stamp). A failed Block at the end of a scan printed a warning, and the queue went on with the beam possibly open. Nothing about it reached the ScanLog or the mail.
+  - `set_flipmount_blocked`: when called from the scan (thread given) it writes `Beam PASS (flip mount position 1), <date>` or `Beam BLOCK (flip mount position 2), <date>` after a confirmed move. A failure is written as `Beam BLOCK FAILED: flip mount did not reach position 2, <date>`, with the exception text, or "flip mount not connected". The ScanLog prefix gives the time.
+  - This covers every move made by a scan: the Pass before each data file, the Block before each temperature change, Record's Block, and the Block at the end. Manual moves (the Block/Pass button) write no ScanLog line.
+  - `auto_block_after_scan`: a failed Block sets `_scan_block_failed`, which is reset at each scan start (`start_scan_log`).
+  - `on_scan_finished` then stops a queue with the reason "the beam could not be blocked at the end of the scan". It adds " - beam NOT blocked" to the scan's result ("Scan finished - beam NOT blocked"), which is the Notify subject. `on_handle_scan_error` adds the same to "Scan error".
+  - The queue is stopped, not retried: the beam may still be open, so a person has to look.
+  - NOT changed: a failed Block before a temperature ramp still only warns, and the ramp goes on. The measurement owner wants it to stop the run before TEST 3 (cryostat), because a ramp with the beam open spoils that comparison unseen; offered for a later version. Also unchanged: when a scan plan is rejected after the Pass, a failed end Block can be written after that scan's ScanLog block, because the error ends the block first.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - `test_thz_queue.py` 50/50. New checks: 3 Pass and 3 Block lines with today's date in a 3-scan queue; none for a manual move; a Block that does not arrive at the end of scan 1 gives the FAILED line, "Queue stopped at scan 1/3 (q_set1.json): the beam could not be blocked at the end of the scan", one data file, and the result "Scan finished - beam NOT blocked".
+  - The "beam blocked at the end" checks now read the fake flip mount itself. Before, a check passed without looking when the GUI had dropped the mount (found by the flip mount analysis).
+  - Line-removal variants, each failing its own check: ScanLog line of a confirmed move 49/50, ScanLog line of a move that does not arrive 49/50, flag of a failed end Block 49/50, queue stop on a failed end Block 49/50, "beam NOT blocked" in the result 49/50.
+  - With the path of v2.4: `test_thz_notify` 29/29, `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_rotary_coupling thz` 20/20, `test_v43_live_process_file` all checks passed, `test_realtime_reader thz` 27/27.
+  - Not checked: real instruments (the real flip mount failing to arrive).
