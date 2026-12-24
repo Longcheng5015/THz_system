@@ -1100,3 +1100,60 @@ This document records the overall development and debugging history for the THz 
   - Line-removal variants, each failing its own check: ScanLog line of a confirmed move 49/50, ScanLog line of a move that does not arrive 49/50, flag of a failed end Block 49/50, queue stop on a failed end Block 49/50, "beam NOT blocked" in the result 49/50.
   - With the path of v2.4: `test_thz_notify` 29/29, `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_rotary_coupling thz` 20/20, `test_v43_live_process_file` all checks passed, `test_realtime_reader thz` 27/27.
   - Not checked: real instruments (the real flip mount failing to arrive).
+
+### PIStage v2.5 - Ref. Block (background reference per recipe), queue order window, Scan Queue box, Block/Pass button without the beam LED
+- Date: 2026-12-24
+- Main change: requested by the user after v2.4.
+  - **Ref. Block**, saved in each recipe, lets one queue mix normal scans with background reference scans measured with the beam blocked.
+  - Picking files for Queue Conf. opens an **order window**, where the run order can be changed.
+  - A **Scan Queue** box below the ScanLog lists the queued scans and marks the one running now.
+  - The beam state LED is gone: the **Block/Pass** button shows the state alone and is pressed (orange) while the beam passes, "like light coming through".
+- Details:
+  - **Ref. Block** (`fmRefBlock`, a checkable button with the AutoBlock look, between AutoBlock and Block/Pass):
+    - with AutoBlock on, the scan blocks the beam at the point where AutoBlock would pass it before each data file, and checks that it arrived;
+    - a failure aborts the scan ("Ref. Block could not block the beam"), which also stops a queue;
+    - Record and the Block before each temperature change work as before;
+    - each data file gets `beam_blocked` (1 = Ref. Block, 0 = beam passed; only with AutoBlock on); the ScanLog header says "Ref. Block: the whole scan with the beam blocked"; the Scan Queue box and the order window mark such scans "[beam blocked]".
+  - Ref. Block needs AutoBlock. A queue refuses such a file by name, and Run refuses with its own message.
+  - A Run with Ref. Block on asks for confirmation first, when the instruments are ready. Ref. Block stays on after a queue whose last scan used it, and after Imp. Conf. of a background recipe; the first review found a plain Run then measured blocked without notice. The queue's own starts are not asked: the order window shows the marks.
+  - Recipe field `fmRefBlock`:
+    - it is written only when on, so PIStage v2.4 and Thorlabs Stage1 v1.4 (same format, no such field) still load recipes with Ref. Block off, and refuse those with it on;
+    - recipes saved before v2.5 load with Ref. Block off (`validate_scan_config` fills it in);
+    - the queue's agreement and readiness checks use the validated values.
+  - **Order window** (`ask_queue_order`, `_queue_order_dialog`): it replaces v2.4's Yes/No question. The picked files are listed in file-name order first (numbers by value); drag one (InternalMove) or select it and press Up / Down; OK starts the queue in that order, Cancel starts nothing. File names can carry any extra information.
+  - **Scan Queue box** (`queueGroup` / `queueList` on Inst. Config. & Log, below the ScanLog; `show_scan_queue`, `mark_scan_queue`):
+    - a grey bold title row ("Scan Queue: N scans, started ..."), then the scans in their order, styled like the temperature list;
+    - the running scan is light green and bold (scrolled into view), finished ones ✓, the one that stopped the queue ✗ (reason in its tooltip), unmarked ones not run;
+    - a new queue replaces the list.
+  - **Block/Pass button**:
+    - `show_flipmount_state` checks it only while the beam is confirmed to pass; `on_fm_manual_toggled` passes on press and blocks on release;
+    - a failed manual move whose read also fails, or a read that is neither position (Kinesis reports 0 between positions), shows "Block / Pass" (unknown) instead of a guess (`update_flipmount_indicator`); with the LED gone the button is the only indicator;
+    - `FM_Indicate` was removed from the .ui and the .py; comments no longer name it.
+  - Layout (native platform, window off screen):
+    - Flip Mount row: activeFlipMount | FM_connect | fmPassCh | AutoBlock | Ref. Block | Block/Pass (columnstretch 1,1,3,3,3,3). The buttons are 81 / 81 / 85 px at the opening and minimum sizes and 85 px each at 1920 x 1032; their texts need 69 / 68 / 81 px with padding.
+    - The minimum window width grows from 1551 to 1607 px, accepted by the user; the opening size stays 1661 x 994.
+    - Inst. Config. & Log: ScanLog : Scan Queue = 2 : 1 (the user's choice), about 38 ScanLog lines and 8 queue rows at the opening size (59 ScanLog lines before).
+  - Found, NOT changed:
+    1. The Block/Pass button now passes on press only in PIStage v2.5. ThorlabsStage v1.4, OPTP, MO and OPTP Imaging still block on press, which is easy to mix up on the same flip mount.
+    2. If the position read fails right after a successful connect, the mount is dropped but the FM_connect LED stays lit (as in v2.4).
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - `test_thz_queue.py`, which now defaults to v2.5: 73/73 on v2.5. On v2.4 it gives 50/70: every v2.4 check passes and every v2.5 check fails. New checks:
+    - Ref. Block in a 3-scan queue: flip mount 1,2 | 2,2 | 1,2, every read of scan 2 at the block position, `beam_blocked` 0/1/0;
+    - a Ref. Block that raises aborts the scan and stops the queue with the beam blocked;
+    - the refusals without AutoBlock (queue and Run); the Run confirmation (No starts nothing, Yes measures blocked, none when Ref. Block is off or an instrument is missing);
+    - the field left out when off; an old recipe loading;
+    - the order window: Up in the built dialog, and OK / Cancel on the real `ask_queue_order` kept off screen; the queue run in a chosen order;
+    - Scan Queue marks (running green and bold, ✓, ✗, unmarked) after a complete queue, Stop, and Stop between scans;
+    - the reversed Block/Pass button with pixel colours; unknown after a failed move and read, and after a read of 0; no FM_Indicate;
+    - the Flip Mount row's text fit at three sizes.
+  - Line-removal variants, each failing its own checks:
+    - Ref. Block at the Pass point 62/65, `beam_blocked` 63/65, old recipes 64/65, AutoBlock rule 64/65, ScanLog header 64/65;
+    - chosen order 64/65, Up/Down 64/65, Scan Queue filled 60/65, running mark 64/65, pressed = Pass (move) 64/65, pressed = Pass (display) 64/65;
+    - after review round 1: Run handler 68/71, Run confirmation 69/71, Run refusal 70/71, unknown after a failed read 70/71, field left out 70/71, queue refusal 69/71;
+    - after round 2: unknown for a reading between positions 72/73, no question before a refusal 72/73.
+  - With the path of v2.5: `test_thz_notify` 29/29, `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27, `test_v43_live_process_file` all checks passed.
+  - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader.
+  - Independent review by fresh Claude agents (Codex paused until 2026-12-25 09:00):
+    - round 1 found the Ref. Block left on before a plain Run, the guessed button state after a failed move and read, v2.5 recipes refused by v2.4 / Thorlabs Stage1 v1.4, and a misleading "instruments not ready" text. All are fixed above;
+    - round 2 found nothing serious. It reported the reading of 0 and the question before a refusal, both fixed, and the FM_connect LED, item 2 of "Found, NOT changed". A second reviewer also loaded an export with the validators of PIStage v2.4 and Thorlabs Stage1 v1.4.
+  - Not checked: real instruments (the real flip mount's reading while it moves; a queue mixing Ref. Block scans in the lab); opening and saving the .ui in Designer.

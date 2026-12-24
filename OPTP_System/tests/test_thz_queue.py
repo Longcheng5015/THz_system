@@ -1,5 +1,6 @@
-"""THz Emission PIStage v2.4: Queue Conf. and negative rotary steps, with the real scan worker and fake
-instruments that record every move.
+"""THz Emission PIStage v2.5 (Queue Conf. and negative rotary steps from v2.4; Ref. Block, the order window, the
+Scan Queue box and the Block/Pass button from v2.5), with the real scan worker and fake instruments that record
+every move.
 
 1. The rotary step boxes take -99.99 .. 99.99 with 3 decimals (5.625 stays 5.625); every value in that
    range fits the box (native platform, real fonts), and a configuration with a negative step validates.
@@ -21,8 +22,16 @@ instruments that record every move.
 4. Beam history: every confirmed Pass and Block of a scan is a ScanLog line with the date (manual moves are
    not). A Block that fails at the end of a scan is a ScanLog line, stops the queue, and the scan's result
    (the mail subject) says "beam NOT blocked".
+5. v2.5: a Ref. Block scan in a queue blocks instead of passing (every read with the beam blocked,
+   beam_blocked = 1 in its file, marked in the ScanLog and the Scan Queue box); a Ref. Block that fails aborts
+   it and stops the queue; it needs AutoBlock (queue and Run); a Run with it on is confirmed first; an export
+   with it off leaves the field out; configurations saved before v2.5 still load. The order window (the real
+   dialog, OK and Cancel) moves files with Up; the queue runs in the order chosen there. The Scan Queue box
+   marks the running scan (green, bold), finished ones (✓) and the one that stopped the queue (✗). The
+   Block/Pass button is pressed (orange) while the beam passes and shows "unknown" after a failed move and
+   read; the beam state LED is gone; the Flip Mount row fits its texts.
 
-    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.4]
+    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.5]
 
 No hardware, no mail. Native platform with the window off screen (the text-fit checks need the real fonts).
 QSettings and data go to a temporary folder that is removed at the end.
@@ -48,7 +57,7 @@ if importlib.util.find_spec('pipython') is None:  # PIStage imports the PI drive
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
-       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.4.py')
+       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.5.py')
 os.chdir(SRC.parent)
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
@@ -57,8 +66,8 @@ exec(compile(source[:source.rindex('app = QApplication()')], str(SRC), 'exec'), 
 
 import h5py
 import numpy as np
-from PySide6.QtCore import QPoint, QSettings, Qt
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QMessageBox, QPushButton
 
 REAL = sys.__stdout__
 TMP = Path(tempfile.mkdtemp(prefix='thz_queue_'))
@@ -96,6 +105,7 @@ ui.setAttribute(Qt.WA_DontShowOnScreen, True)
 ui.show()
 for _ in range(5):
     app.processEvents()
+OPEN = (ui.width(), ui.height())  # the opening size
 results = []
 
 
@@ -110,6 +120,7 @@ def check(label, condition, detail=''):
 
 
 calls = []  # (device, target) of every move, in order
+reads = []  # flip mount position at every lock-in read
 
 
 class Stage1:
@@ -165,6 +176,7 @@ class Lockin:
 
     def snap(self, *params):
         self.snaps += 1
+        reads.append(FAKE_FM[0].pos if FAKE_FM[0] is not None else None)
         if self.snaps in self.fail_on:
             raise RuntimeError('simulated GPIB timeout')
         return [1.0, -1.0][:len(params)]
@@ -173,8 +185,9 @@ class Lockin:
 class FlipMount:
     """Like thorlabs_MFF02: positions 1 and 2 (CH1 passes). pass_fail_on / block_fail_on: 1-based moves to pass /
     to block that do not arrive."""
-    def __init__(self, pass_fail_on=(), block_fail_on=()):
+    def __init__(self, pass_fail_on=(), block_fail_on=(), block_raise_on=()):
         self.pos, self.pass_fail_on, self.block_fail_on, self.passes, self.blocks = 2, set(pass_fail_on), set(block_fail_on), 0, 0
+        self.block_raise_on = set(block_raise_on)  # 1-based moves to block that raise
 
     def move_to(self, target):
         calls.append(('flipmount', target))
@@ -184,6 +197,8 @@ class FlipMount:
                 return
         else:
             self.blocks += 1
+            if self.blocks in self.block_raise_on:
+                raise RuntimeError('simulated flip mount error')
             if self.blocks in self.block_fail_on:
                 return
         self.pos = target
@@ -201,9 +216,19 @@ mails = []  # results of every Notify call (the real mail is not sent)
 FAKE_FM = [None]  # the flip mount fake of the current scenario
 m.send_scan_notification = lambda result, block, scan=True: mails.append((result, scan))
 real_move = m.move_active_stages
+orders, ORDER = [], [None]  # the files the order window showed; ORDER: None = accept, 'cancel', or a list of indices
 
 
-def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=(), crash_at_irot2=None, block_fail_on=()):
+def fake_order(entries):
+    orders.append([os.path.basename(path) for path, _ in entries])
+    return None if ORDER[0] == 'cancel' else (list(range(len(entries))) if ORDER[0] is None else list(ORDER[0]))
+
+
+m.ask_queue_order = fake_order  # the v2.5 order window (v2.4 asks a Yes/No question instead)
+
+
+def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=(), crash_at_irot2=None, block_fail_on=(),
+          block_raise_on=()):
     SCENARIO[0] = name
     ui.scanMode.setCurrentText('THz_Scan')
     for box in ('activeStage1', 'activeRot1', 'activeRot2', 'activeLockin1', 'activeFlipMount', 'AutoBlock'):
@@ -213,6 +238,8 @@ def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=
                 'pol_cali_mode', 'Rot_stages_couple', 'realtimeDisp1', 'realtimeDisp2'):
         getattr(ui, box).setChecked(False)
     ui.fmPassCh.setCurrentIndex(0)
+    if hasattr(ui, 'fmRefBlock'):  # v2.5; a scenario may leave it on
+        ui.fmRefBlock.setChecked(False)
     ui.wait1.setValue(0)
     ui.wait2.setValue(0)
     for box in ('scanRepNO1', 'scanRepNO2', 'ScanRepNO_R1', 'ScanRepNO_R2'):
@@ -229,7 +256,7 @@ def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=
     m.rotary2 = Axis('rotary2', 0.0, 360.0, rot2_fail_on)  # the half-wave plate (PRM1)
     m.rotary3 = None
     m.lockin1, m.lockin2 = Lockin(read_fail_on), None
-    m.flipmount = FAKE_FM[0] = FlipMount(pass_fail_on, block_fail_on)  # kept: the check reads the fake even if the GUI dropped it
+    m.flipmount = FAKE_FM[0] = FlipMount(pass_fail_on, block_fail_on, block_raise_on)  # kept: checks read the fake itself
     m.powermeter = m.mercuryiTC = None
     m.is_custom_save_path = False
 
@@ -238,7 +265,7 @@ def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=
             raise RuntimeError('simulated driver crash')
         return real_move(targets)
     m.move_active_stages = move
-    calls.clear(); warnings.clear(); questions.clear(); folder_calls.clear(); mails.clear()
+    calls.clear(); warnings.clear(); questions.clear(); folder_calls.clear(); mails.clear(); reads.clear(); orders.clear()
 
 
 def config(name, ipos1, irot1, irot2, step2, ext, **changes):
@@ -288,6 +315,11 @@ def moves(device):
         if dev == device and (not out or out[-1] != target):  # consecutive repeats count once
             out.append(target)
     return out
+
+
+def queue_rows():
+    box = getattr(ui, 'queueList', None)
+    return [box.item(i).text() for i in range(box.count())] if box is not None else []
 
 
 def scenario(title, body):
@@ -349,8 +381,9 @@ def complete_queue():
     c = config('q_set10.json', 10.0, 5.0, 135.0, -22.5, 'setC')
     folder_calls.clear()
     idle = run_queue([c, a, b])  # the dialog's order is not the run order
-    check('confirmation lists the files in file-name order (set2 before set10)',
-          questions and '1. q_set1.json\n2. q_set2.json\n3. q_set10.json' in questions[-1], questions[-1:] or 'no dialog')
+    check('the files are shown in file-name order before the start (set2 before set10)',
+          (orders and orders[-1] == ['q_set1.json', 'q_set2.json', 'q_set10.json'])
+          or (questions and '1. q_set1.json\n2. q_set2.json\n3. q_set10.json' in questions[-1]), (orders[-1:], questions[-1:]))
     check('the queue ends by itself', idle and not warnings, warnings)
     h5 = files()
     check('three data files', len(h5) == 3, [p.name for p in h5])
@@ -375,6 +408,10 @@ def complete_queue():
           all(f'Queue scan {k}/3 ({n})' in log for k, n in ((1, 'q_set1.json'), (2, 'q_set2.json'), (3, 'q_set10.json')))
           and 'Queue finished: all 3 queued scans have run' in log)
     check('controls enabled after the queue', ui.runButton.isEnabled() and ui.queueScanConfig.isEnabled())
+    rows = queue_rows()
+    check('Scan Queue box: the title and the three scans in their order, each ✓', len(rows) == 4
+          and rows[0].startswith('Scan Queue: 3 scans') and [r[:5] for r in rows[1:]] == ['✓  1.', '✓  2.', '✓  3.']
+          and rows[3].endswith('q_set10.json'), rows)
     today = datetime.now().strftime('%Y-%m-%d')
     passes = log.count(f'Beam PASS (flip mount position 1), {today}')
     blocks = log.count(f'Beam BLOCK (flip mount position 2), {today}')
@@ -432,12 +469,19 @@ def press_stop():
         app.processEvents()
         time.sleep(0.005)
     check('Queue Conf. is disabled during a scan', not ui.queueScanConfig.isEnabled())
+    box = getattr(ui, 'queueList', None)
+    item = box.item(1) if box is not None and box.count() > 1 else None
+    check('Scan Queue box: the running scan is green and bold',
+          item is not None and item.background().color().getRgb()[:3] == (144, 238, 144) and item.font().bold(),
+          item.text() if item is not None else 'no box')
     m.stopscan()
 
 
 scenario('stop', lambda: stop_case(
     'stop', 'Stop during scan 1', 1, 'Queue stopped at scan 1/3 (q_set1.json): stopped by user; 2 queued scan(s) not run',
     setup_kwargs={'stage_delay': 0.03}, during=press_stop))
+scenario('stopmarks', lambda: check('Scan Queue box after Stop: scan 1 ✗, scans 2 and 3 not run',
+                                    [r[:2] for r in queue_rows()[1:]] == ['✗ ', '  ', '  '], queue_rows()))
 scenario('error', lambda: stop_case(
     'error', 'scan error in scan 2 (filter target 60 outside 0 .. 50)', 2,
     'Queue stopped at scan 2/3 (q_set2.json): scan error:',
@@ -565,6 +609,8 @@ def between_scans():
           and ui.runButton.isEnabled() and any(r.startswith('Queue stopped after scan 1/3') for r, _ in mails),
           (in_gap, [p.name for p in files()], [l for l in log.splitlines() if 'Queue' in l]))
     check('Stop between two queued scans: beam blocked', FAKE_FM[0].pos == 2, moves('flipmount'))
+    check('Scan Queue box after Stop between scans: scan 1 ✓, scans 2 and 3 not run',
+          [r[:2] for r in queue_rows()[1:]] == ['✓ ', '  ', '  '], queue_rows())
 
 
 scenario('gap', between_scans)
@@ -592,10 +638,10 @@ def refused():
     run_queue([good, other])
     check('a file whose instrument is not connected (Rotary3) starts nothing, before the first scan',
           not files() and any('q_set2.json: instruments not ready: Rotary3' in w for w in warnings), warnings)
-    ANSWER[0] = QMessageBox.No
+    ANSWER[0], ORDER[0] = QMessageBox.No, 'cancel'
     run_queue([good])
-    ANSWER[0] = QMessageBox.Yes
-    check('No in the confirmation starts nothing', not files() and not m._scanning)
+    ANSWER[0], ORDER[0] = QMessageBox.Yes, None
+    check('Cancel in the order window (No in v2.4) starts nothing', not files() and not m._scanning)
 
 
 scenario('refused', refused)
@@ -621,6 +667,262 @@ def exit_during_queue():
 
 
 scenario('exit', exit_during_queue)
+
+
+# ---- 5. v2.5: Ref. Block, order window, Block/Pass button, Flip Mount row ----
+def data_flags():
+    out = []
+    for path in files():
+        with h5py.File(path, 'r') as f:
+            out.append(int(f['beam_blocked'][()]) if 'beam_blocked' in f else None)
+    return out
+
+
+def reference_scans():
+    setup('reference')
+    paths = [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'),
+             config('q_set2_bg.json', 12.0, 30.0, 56.25, 22.5, 'setB', fmRefBlock=True),
+             config('q_set3.json', 10.0, 5.0, 135.0, -22.5, 'setC')]
+    idle = run_queue(paths)
+    fm = [t for d, t in calls if d == 'flipmount']
+    n = 2 * POINTS
+    check('Ref. Block in scan 2 of 3: Block instead of Pass (flip mount 1,2 | 2,2 | 1,2)', idle and fm == [1, 2, 2, 2, 1, 2], fm)
+    check('Ref. Block: every lock-in read of scan 2 with the beam blocked, of scans 1 and 3 passing',
+          reads == [1] * n + [2] * n + [1] * n, reads)
+    rows = queue_rows()
+    check('Ref. Block: beam_blocked 0 / 1 / 0 in the data files; marked in the ScanLog header and the Scan Queue box',
+          data_flags() == [0, 1, 0] and 'Ref. Block: the whole scan with the beam blocked' in scanlog()
+          and len(rows) == 4 and rows[2].endswith('[beam blocked]'), (data_flags(), rows))
+
+
+scenario('reference', reference_scans)
+
+
+def reference_block_fails():
+    setup('refabort', block_raise_on=(2,))  # Block 1 ends scan 1; Block 2 is scan 2's Ref. Block and raises
+    paths = [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'),
+             config('q_set2_bg.json', 12.0, 30.0, 56.25, 22.5, 'setB', fmRefBlock=True),
+             config('q_set3.json', 10.0, 5.0, 135.0, -22.5, 'setC')]
+    idle = run_queue(paths)
+    log = scanlog()
+    check('a Ref. Block that fails: scan 2 aborts before its data file, the queue stops, beam blocked',
+          idle and len(files()) == 1
+          and 'Queue stopped at scan 2/3 (q_set2_bg.json): scan aborted (Ref. Block could not block the beam)' in log
+          and FAKE_FM[0].pos == 2, ([p.name for p in files()], [l for l in log.splitlines() if 'Queue' in l or 'Beam' in l]))
+
+
+scenario('refabort', reference_block_fails)
+
+
+def reference_needs_autoblock():
+    setup('refneeds')
+    path = config('q_bg.json', 10.0, 5.0, 45.0, 22.5, 'setA', AutoBlock=False, fmRefBlock=True)
+    run_queue([path])
+    check('Ref. Block without AutoBlock: the queue starts nothing, and the warning says why',
+          not files() and any('q_bg.json: Ref. Block needs AutoBlock' in w for w in warnings), warnings)
+    warnings.clear()
+    m.import_scan_config(str(path))  # Imp. Conf. accepts it; Run refuses
+    ui.runButton.click()
+    wait_idle()
+    check('Ref. Block without AutoBlock: Run starts nothing, and the warning says why',
+          not files() and any('Ref. Block needs AutoBlock' in w for w in warnings), warnings)
+
+
+scenario('refneeds', reference_needs_autoblock)
+
+
+def run_button():
+    setup('runbutton')
+    path = config('q_bg.json', 10.0, 5.0, 45.0, 22.5, 'bg', fmRefBlock=True)
+    m.import_scan_config(str(path))
+    ANSWER[0] = QMessageBox.No
+    ui.runButton.click()
+    wait_idle()
+    refused = not files() and questions and 'Ref. Block is on' in questions[-1]
+    ANSWER[0] = QMessageBox.Yes
+    ui.runButton.click()
+    wait_idle()
+    n = 2 * POINTS
+    check('Run with Ref. Block on asks first: No starts nothing; Yes measures every read with the beam blocked',
+          refused and len(files()) == 1 and reads == [2] * n and data_flags() == [1], (refused, reads, data_flags()))
+    asked = len(questions)
+    ui.fmRefBlock.setChecked(False)
+    ui.runButton.click()
+    wait_idle()
+    check('Run with Ref. Block off asks nothing and passes the beam', len(questions) == asked and len(files()) == 2
+          and reads[n:] == [1] * n, (questions[asked:], reads[n:]))
+    ui.fmRefBlock.setChecked(True)
+    m.lockin1 = None  # Lock-in 1 is ticked but not connected
+    warnings.clear()
+    ui.runButton.click()
+    wait_idle()
+    check('Run with Ref. Block on and an instrument missing: no question, the refusal names the instrument',
+          len(questions) == asked and len(files()) == 2 and any('Lock-in 1' in w for w in warnings), (questions[asked:], warnings))
+
+
+scenario('runbutton', run_button)
+
+
+def export_field():
+    setup('export')
+    off = json.loads(config('q_off.json', 10.0, 5.0, 45.0, 22.5, 'off').read_text(encoding='utf-8'))
+    ui.fmRefBlock.setChecked(True)
+    on = json.loads(Path(m.export_scan_config(str(CFG / 'q_on.json'))).read_text(encoding='utf-8'))
+    ui.fmRefBlock.setChecked(False)
+    check('export: Ref. Block off leaves the field out (older versions load the file); on writes fmRefBlock = true',
+          'fmRefBlock' not in off['parameters'] and on['parameters'].get('fmRefBlock') is True,
+          (sorted(set(on['parameters']) - set(off['parameters']))))
+
+
+scenario('export', export_field)
+
+
+def old_configuration():
+    setup('oldconfig')
+    path = config('q_old.json', 10.0, 5.0, 45.0, 22.5, 'setA')
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    payload['parameters'].pop('fmRefBlock', None)
+    payload['application_version'] = '2.4'
+    path.write_text(json.dumps(payload, indent=2), encoding='utf-8')
+    imported = m.import_scan_config(str(path))
+    idle = run_queue([path])
+    check('a configuration saved before v2.5 (no Ref. Block) imports and queues as a normal scan',
+          imported and idle and len(files()) == 1 and data_flags() == [0] and not warnings, (imported, warnings))
+
+
+scenario('oldconfig', old_configuration)
+
+
+def order_window():
+    setup('order')
+    entries = [('C:/x/q_a.json', False), ('C:/x/q_b_bg.json', True), ('C:/x/q_c.json', False)]
+    dialog, listing = m._queue_order_dialog(entries)
+    dialog.setAttribute(Qt.WA_DontShowOnScreen, True)
+    up = next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Up')
+    listing.setCurrentRow(2)
+    up.click()
+    up.click()
+    order = [listing.item(r).data(Qt.UserRole) for r in range(listing.count())]
+    texts = [listing.item(r).text() for r in range(listing.count())]
+    dialog.deleteLater()
+    check('order window: Up twice moves the last file to the top; Ref. Block files are marked',
+          order == [2, 0, 1] and texts[2] == 'q_b_bg.json   [beam blocked]', (order, texts))
+    real_builder = m._queue_order_dialog
+
+    def hidden_builder(entries):  # the real window, kept off the screen
+        dialog, listing = real_builder(entries)
+        dialog.setAttribute(Qt.WA_DontShowOnScreen, True)
+        return dialog, listing
+
+    def press(button_text, move_last_up=False):
+        dialog = QApplication.activeModalWidget()
+        if move_last_up:
+            lists = [w for w in dialog.children() if w.metaObject().className() == 'QListWidget']
+            lists[0].setCurrentRow(2)
+            next(b for b in dialog.findChildren(QPushButton) if b.text() == 'Up').click()
+        next(b for b in dialog.findChildren(QPushButton) if b.text().replace('&', '') == button_text).click()
+
+    m._queue_order_dialog = hidden_builder
+    QTimer.singleShot(200, lambda: press('OK', move_last_up=True))
+    chosen = type(m).ask_queue_order(m, entries)
+    QTimer.singleShot(200, lambda: press('Cancel'))
+    cancelled = type(m).ask_queue_order(m, entries)
+    del m._queue_order_dialog
+    check('the real order window: Up then OK returns the new order; Cancel returns nothing',
+          chosen == [0, 2, 1] and cancelled is None, (chosen, cancelled))
+    paths = [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'), config('q_set2.json', 12.0, 30.0, 56.25, 22.5, 'setB'),
+             config('q_set3.json', 14.0, 5.0, 135.0, -22.5, 'setC')]
+    ORDER[0] = [2, 0, 1]
+    idle = run_queue(paths)
+    ORDER[0] = None
+    starts = []
+    for path in files():
+        with h5py.File(path, 'r') as f:
+            starts.append(float(f['iPos1'][()]))
+    check('the queue runs in the order chosen in the window (set3, set1, set2)', idle and starts == [14.0, 10.0, 12.0],
+          starts)
+
+
+scenario('order', order_window)
+
+
+def manual_button():
+    setup('manual')
+    ui.tabWidget.setCurrentIndex(0)
+    for _ in range(5):
+        app.processEvents()
+    button = ui.fmManual
+
+    def look():
+        app.processEvents()
+        c = button.grab().toImage().pixelColor(6, button.height() // 2)
+        return c.red(), c.green(), c.blue()
+
+    m.show_flipmount_state(None)
+    unknown = (button.isChecked(), button.text(), look())
+    button.click()
+    passing = (FAKE_FM[0].pos, button.isChecked(), button.text(), look())
+    button.click()
+    blocked = (FAKE_FM[0].pos, button.isChecked(), button.text(), look())
+    check('Block/Pass button: press = Pass (pressed, orange), press again = Blocked (released); unknown released',
+          passing[:3] == (1, True, 'Pass') and blocked[:3] == (2, False, 'Blocked') and unknown[:2] == (False, 'Block / Pass')
+          and passing[3][0] - passing[3][2] > 40 and abs(blocked[3][0] - blocked[3][2]) < 20, (unknown, passing, blocked))
+    check('the beam state LED is gone', not hasattr(ui, 'FM_Indicate'))
+
+    class DeadMount(FlipMount):  # unplugged: every move and every position read raises
+        def move_to(self, target):
+            raise RuntimeError('simulated USB error')
+
+        def position(self):
+            raise RuntimeError('simulated USB error')
+
+    m.show_flipmount_state(True)
+    m.flipmount = FAKE_FM[0] = DeadMount()
+    button.click()  # press to pass: the move and the read fail
+    after_pass = (button.isChecked(), button.text())
+    m.show_flipmount_state(False)
+    button.click()  # press to block: the move and the read fail
+    after_block = (button.isChecked(), button.text())
+    check('a failed manual move and read: the button shows unknown, not a guessed state',
+          after_pass == (False, 'Block / Pass') and after_block == (False, 'Block / Pass'), (after_pass, after_block))
+
+    class StuckMount(FlipMount):  # the move times out and the flipper reads 0 (between its positions)
+        def move_to(self, target):
+            raise RuntimeError('simulated move timeout')
+
+        def position(self):
+            return 0
+
+    m.show_flipmount_state(False)
+    m.flipmount = FAKE_FM[0] = StuckMount()
+    button.click()  # press to block (the button was pressed = passing)
+    check('a mount that reads 0 (between positions) after a failed move: the button shows unknown',
+          (button.isChecked(), button.text()) == (False, 'Block / Pass'), (button.isChecked(), button.text()))
+
+
+scenario('manual', manual_button)
+
+
+def flip_mount_row():
+    fits, sizes = {}, {'open': OPEN, 'min': (ui.minimumSizeHint().width(), ui.minimumSizeHint().height()), 'max': (1920, 1032)}
+    ui.tabWidget.setCurrentIndex(0)
+    for label, size in sizes.items():
+        ui.resize(*size)
+        for _ in range(6):
+            app.processEvents()
+        for name, texts in (('AutoBlock', ['AutoBlock']), ('fmRefBlock', ['Ref. Block']),
+                            ('fmManual', ['Block / Pass', 'Blocked', 'Pass'])):
+            w = getattr(ui, name)
+            need = max(w.fontMetrics().horizontalAdvance(t) for t in texts) + 12
+            fits[f'{label}:{name}'] = (need, w.width())
+    ui.resize(*OPEN)
+    bad = {k: v for k, v in fits.items() if v[0] > v[1]}
+    check(f'Flip Mount row: the texts fit at the opening, minimum and 1920 x 1032 sizes '
+          f'(minimum window {sizes["min"][0]} x {sizes["min"][1]}, opening {OPEN[0]} x {OPEN[1]})',
+          not bad and sizes['min'][0] <= 1610 and OPEN == (1661, 994), bad or fits)
+
+
+scenario('fliprow', flip_mount_row)
 
 passed = sum(results)
 report(f"RESULT {Path(__file__).name} on {SRC.name}: {passed}/{len(results)} passed")
