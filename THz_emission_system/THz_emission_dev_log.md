@@ -1157,3 +1157,52 @@ This document records the overall development and debugging history for the THz 
     - round 1 found the Ref. Block left on before a plain Run, the guessed button state after a failed move and read, v2.5 recipes refused by v2.4 / Thorlabs Stage1 v1.4, and a misleading "instruments not ready" text. All are fixed above;
     - round 2 found nothing serious. It reported the reading of 0 and the question before a refusal, both fixed, and the FM_connect LED, item 2 of "Found, NOT changed". A second reviewer also loaded an export with the validators of PIStage v2.4 and Thorlabs Stage1 v1.4.
   - Not checked: real instruments (the real flip mount's reading while it moves; a queue mixing Ref. Block scans in the lab); opening and saving the .ui in Designer.
+
+### PIStage v2.6 - status bar strip; Save Name and save path as read-only readouts
+- Date: 2026-12-25
+- Main change: the first two proposals of the UI density review, chosen by the user.
+  - During a scan, a strip at the right of the status bar shows the queue position, each scanning axis's point out of its total, the beam state and the scan time. Before, the progress was only in the Curr.NO boxes, without totals, and the queue position was on the other tab.
+  - Save Name and the save path looked like inputs, but the program only writes them. They are now read-only grey readouts, like the scan progress boxes.
+  - Rot1's labels stay in degrees: the user's decision, because the linear filter slide on Rot1 is a temporary arrangement.
+- Details:
+  - A QLabel is added with `statusbar.addPermanentWidget`. `refresh_scan_status()` writes, for example, `Queue 3/16 set03.json  |  Stage1 412/820  |  Rot2 2/4  |  Beam PASS  |  05:31`:
+    - the queue part only while a queue runs;
+    - an axis only when it is active and has more than one point;
+    - the points are the planner's stepNO numbers (as in Curr.NO, from `update_curr_stepNOs`);
+    - the totals come from `scan_status_totals()` at Run, with the planner's rule: step-0 segments are skipped, the NOs add up, and no segment left means 1;
+    - the beam state comes from `show_flipmount_state` (PASS, BLOCKED, ?);
+    - the time comes from `time.monotonic()` at Run (no jump at a daylight-saving change) and a 1 s QTimer that runs only during a scan; afterwards the strip shows `last scan m:ss`.
+  - It is refreshed at start-up, at every point, every second, every beam change and every Scan Queue mark. The marks matter when a queue stops between scans; without them the strip kept a stale queue position (found by a line-removal variant). The temporary messages (Imp. / Exp. Conf., Screenshot) still appear at the left.
+  - Several rotaries stepping together are shown as one `Pol k/N`, not as Rot1 / Rot2 / Rot3 numbers. Each rotary's own number (`pol_idx % len(sequence)`, also in the Curr.NO boxes) is right only for a single rotary, or for the innermost one in independent mode: Rot1 out / in x Rot2 showed Rot1 1/2, 2/2, 1/2 ... while the filter stayed put (found by the review).
+    - The scan sends `pol_NO` = pol_idx + 1 with the point numbers: one line in `_execute_scan_logic`.
+    - N is the common count (coupled, or with a calibration table) or the product of the counts (independent).
+  - The label has a minimum width of 1 px, so its text never sets the window's minimum width. With PySide6 6.11 the minimum width did not change without it either; it is kept as a guard.
+  - `dataFileName` and `dataSavePath`: `readOnly` and `mytype = readout`.
+    - The readout style sheet drops the native frame and would make them 20 px high. With that, the "..." button, square to the path box, showed only its middle dot, and Save Name sat 3 px below Scan Mode (found by the review).
+    - At start-up both boxes now get the height of the native line edit beside them (`ext_info`): 26 px with PySide6 6.11, 22 px with 6.10. The "..." button is made as wide, which replaces the earlier `sizeHint` line. Geometry as in v2.5.
+  - Window: minimum 1607 x 994 and opening size 1661 x 994, both unchanged; status bar 21 px as before. The strip's text fits at the minimum size.
+  - Found, NOT changed (older than v2.6):
+    1. The Curr.NO boxes of Rot1 / Rot3 still show `pol_idx % len` when several rotaries step independently.
+    2. `setup_dataFile_Name` sets the Save Name box from the scan thread (a Qt widget changed outside the GUI thread).
+    3. The strip has no overall, repeat or temperature progress; during a temperature change it keeps the last file's points.
+    4. Without a flip mount it shows `Beam ?`.
+  - NOT done (other review proposals, for later): moving set-once settings to Inst. Config.; labels and tooltips; dimming inactive instruments; collapsible idle panels; recipe-first runs.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - `test_thz_queue.py`, which now defaults to v2.6: 85/85 on v2.6. On v2.5 it gives 74/84: the v2.6 checks fail, and the stale-queue check is skipped without a strip. New checks:
+    - the strip during queued scan 1 (queue position, Stage1 k/5, Rot2 j/2, Beam PASS, time, timer running) and after the queue (Beam BLOCKED, "last scan", no queue part);
+    - the strip filled at start-up; totals from the step boxes (also 1x3, 0x5, 2x2 = 5 points, and a rotary with step 0 = 1 state);
+    - point numbers from a scan point; a new scan starting at point 0; the timer stopped after the scan; no stale queue part after a stop between scans;
+    - "Pol 1..4 of 4" read after every point of a real 2 x 2 independent scan, with no per-rotary numbers, and Pol 2 for coupled rotaries;
+    - a very long strip text keeping the minimum width;
+    - both save boxes read-only readouts as high as `ext_info`, and the "..." button square with room for its dots.
+  - Line-removal variants, each failing its own check:
+    - point numbers 77/78, totals 77/78, one-second timer 77/78, beam state 76/78, last scan time 77/78, refresh with the queue marks 78/79 (once its check was added);
+    - after the review: pol number from the scan 84/85, Pol instead of rotary numbers 83/85, save boxes as high as the line edit 84/85, refresh at start-up 84/85, timer stop 84/85, points reset per scan 84/85.
+    - The label's minimum width fails no check, as described above.
+  - With the path of v2.6: `test_thz_v13_layout` 25/25 (the "..." button square on the path box's line), `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27, `test_v43_live_process_file` all checks passed.
+  - `test_thz_notify` gave 29/29 three times. One run gave 28/29: its clipboard check read an empty clipboard while other test processes ran, a known effect.
+  - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader.
+  - Independent review by a fresh Claude agent: nothing serious.
+    - It found the Rot1/Rot3 numbers on the strip and the 20 px boxes with the one-dot "...". Both are fixed above, as are its smaller points: the strip blank at start-up, the clock, an unused import, and test gaps for totals, the per-scan reset and the timer.
+    - Items 1-4 of "Found, NOT changed" come from it.
+  - Not checked: real instruments; the strip during a real 16-set queue; opening and saving the .ui in Designer.

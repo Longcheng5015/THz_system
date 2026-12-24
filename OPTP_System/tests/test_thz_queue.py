@@ -1,6 +1,6 @@
-"""THz Emission PIStage v2.5 (Queue Conf. and negative rotary steps from v2.4; Ref. Block, the order window, the
-Scan Queue box and the Block/Pass button from v2.5), with the real scan worker and fake instruments that record
-every move.
+"""THz Emission PIStage v2.6 (Queue Conf. and negative rotary steps from v2.4; Ref. Block, the order window, the
+Scan Queue box and the Block/Pass button from v2.5; the status bar strip and read-only save boxes from v2.6), with
+the real scan worker and fake instruments that record every move.
 
 1. The rotary step boxes take -99.99 .. 99.99 with 3 decimals (5.625 stays 5.625); every value in that
    range fits the box (native platform, real fonts), and a configuration with a negative step validates.
@@ -30,14 +30,20 @@ every move.
    marks the running scan (green, bold), finished ones (✓) and the one that stopped the queue (✗). The
    Block/Pass button is pressed (orange) while the beam passes and shows "unknown" after a failed move and
    read; the beam state LED is gone; the Flip Mount row fits its texts.
+6. v2.6: the status bar shows the queue position, each scanning axis's point out of its total (several
+   rotaries stepping together as one "Pol k/N"), the beam state and the scan time during a scan, and the beam
+   state and "last scan" afterwards; totals follow the planner (segments, step 0); a new scan starts at point 0;
+   its text never widens the window. Save Name and the save path are read-only grey readouts as high as the line
+   edit beside them, and the "..." button stays square and shows its three dots.
 
-    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.5]
+    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.6]
 
 No hardware, no mail. Native platform with the window off screen (the text-fit checks need the real fonts).
 QSettings and data go to a temporary folder that is removed at the end.
 """
 import importlib.util
 import json
+import re
 from datetime import datetime
 import os
 import shutil
@@ -57,7 +63,7 @@ if importlib.util.find_spec('pipython') is None:  # PIStage imports the PI drive
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
-       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.5.py')
+       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.6.py')
 os.chdir(SRC.parent)
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
@@ -106,6 +112,7 @@ ui.show()
 for _ in range(5):
     app.processEvents()
 OPEN = (ui.width(), ui.height())  # the opening size
+START_STATUS = m._scan_status.text() if hasattr(m, '_scan_status') else None  # the strip right after start-up
 results = []
 
 
@@ -250,6 +257,8 @@ def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=
     ui.stage1Step3NO.setValue(0)
     ui.rotary1StepNO.setValue(1)
     ui.rotary2StepNO.setValue(2)
+    ui.rotary1Step.setValue(0.5)  # a scenario may leave a step of 0
+    ui.rotary2Step.setValue(22.5)
     m.cali_table = None
     m.stage1, m.stage2 = Stage1(stage_delay), None
     m.rotary1 = Axis('rotary1', 0.0, 50.0)  # the filter slide (MTS50)
@@ -315,6 +324,11 @@ def moves(device):
         if dev == device and (not out or out[-1] != target):  # consecutive repeats count once
             out.append(target)
     return out
+
+
+def status_text():
+    label = getattr(m, '_scan_status', None)
+    return label.text() if label is not None else ''
 
 
 def queue_rows():
@@ -408,6 +422,9 @@ def complete_queue():
           all(f'Queue scan {k}/3 ({n})' in log for k, n in ((1, 'q_set1.json'), (2, 'q_set2.json'), (3, 'q_set10.json')))
           and 'Queue finished: all 3 queued scans have run' in log)
     check('controls enabled after the queue', ui.runButton.isEnabled() and ui.queueScanConfig.isEnabled())
+    text = status_text()
+    check('status bar after the queue: beam blocked and the last scan time, no queue', 'Beam BLOCKED' in text
+          and re.search(r'last scan 00:\d\d', text) and 'Queue' not in text and 'Stage1' not in text, text)
     rows = queue_rows()
     check('Scan Queue box: the title and the three scans in their order, each ✓', len(rows) == 4
           and rows[0].startswith('Scan Queue: 3 scans') and [r[:5] for r in rows[1:]] == ['✓  1.', '✓  2.', '✓  3.']
@@ -474,6 +491,11 @@ def press_stop():
     check('Scan Queue box: the running scan is green and bold',
           item is not None and item.background().color().getRgb()[:3] == (144, 238, 144) and item.font().bold(),
           item.text() if item is not None else 'no box')
+    text = status_text()  # read at once: scan 1 must still be running when Stop is pressed below
+    check('status bar during queued scan 1: queue position, Stage1 point of 5, Rot2 state of 2, beam passing, time',
+          'Queue 1/3 q_set1.json' in text and re.search(r'Stage1 [0-5]/5', text) and re.search(r'Rot2 [0-2]/2', text)
+          and 'Beam PASS' in text and re.search(r'\b00:0\d\b', text)
+          and getattr(m, '_status_timer', None) is not None and m._status_timer.isActive(), text)
     m.stopscan()
 
 
@@ -518,6 +540,9 @@ def cannot_start():
     check('scan that cannot start: a warning names the scan, and a mail says the queue stopped',
           any('2/3 (q_set2.json) could not start' in w for w in warnings)
           and any(r.startswith('Queue stopped at scan 2/3') and not scan for r, scan in mails), (warnings, mails))
+    if getattr(m, '_scan_status', None) is not None:
+        check('status bar after a queue stopped between scans: no stale queue position', 'Queue' not in status_text(),
+              status_text())
 
 
 scenario('start', cannot_start)
@@ -923,6 +948,97 @@ def flip_mount_row():
 
 
 scenario('fliprow', flip_mount_row)
+
+
+# ---- 6. v2.6: status bar strip, read-only save boxes ----
+def status_and_save_boxes():
+    label = getattr(m, '_scan_status', None)
+    before = ui.minimumSizeHint().width()
+    if label is not None:
+        old = label.text()
+        label.setText('Queue 16/16 ' + 'a_very_long_configuration_file_name_' * 6 + '.json  |  Stage1 9999/9999')
+        for _ in range(5):
+            app.processEvents()
+        after = ui.minimumSizeHint().width()
+        label.setText(old)
+    else:
+        after = None
+    check(f'the status bar text never widens the window (minimum width {before} -> {after})', label is not None and after == before)
+    check(f'the strip is filled at start-up ({START_STATUS!r})', START_STATUS is not None and 'Beam ?' in START_STATUS)
+    setup('statuspoints')
+    if label is not None:
+        totals = m.scan_status_totals()
+        m._scanning, m._status_totals, m._status_points = True, totals, {}
+        m.update_curr_stepNOs({'stage1_NO': 3, 'stage2_NO': None, 'rotary1_NO': 1, 'rotary2_NO': 2, 'rotary3_NO': None})
+        text = status_text()
+        m._scanning = False
+        m.refresh_scan_status()
+    else:
+        totals, text = None, ''
+    check(f'status bar: totals from the step boxes {totals}, the point numbers of each scan point ({text.strip()})',
+          totals == {'stage1': 5, 'rotary1': 1, 'rotary2': 2} and 'Stage1 3/5' in text and 'Rot2 2/2' in text
+          and 'Rot1' not in text)
+    boxes = {n: (getattr(ui, n).isReadOnly(), getattr(ui, n).property('mytype')) for n in ('dataFileName', 'dataSavePath')}
+    check('Save Name and the save path are read-only grey readouts', all(v == (True, 'readout') for v in boxes.values()), boxes)
+    ui.tabWidget.setCurrentIndex(0)
+    for _ in range(6):
+        app.processEvents()
+    b, path_box = ui.browseButton, ui.dataSavePath
+    sizes = (b.width(), b.height(), path_box.height(), ui.dataFileName.height(), ui.ext_info.height())
+    check(f'"..." square to the path box with room for its three dots; both save boxes as high as the line edit beside them {sizes}',
+          b.width() == b.height() == path_box.height() == ui.dataFileName.height() == ui.ext_info.height()
+          and b.fontMetrics().horizontalAdvance('...') + 8 <= b.width())
+    if label is not None:
+        ui.stage1Step1.setValue(1); ui.stage1Step1NO.setValue(3)
+        ui.stage1Step2.setValue(0); ui.stage1Step2NO.setValue(5)
+        ui.stage1Step3.setValue(2); ui.stage1Step3NO.setValue(2)
+        ui.rotary2Step.setValue(0); ui.rotary2StepNO.setValue(3)
+        totals = m.scan_status_totals()
+    else:
+        totals = {}
+    check(f'strip totals follow the planner: segments 1x3, 0x5, 2x2 give 5 points; a rotary with step 0 is one state {totals}',
+          totals.get('stage1') == 5 and totals.get('rotary2') == 1)
+    setup('statusreset')
+    if label is not None:
+        m._status_points = {'stage1': 5, 'rotary2': 2}  # left over from an earlier scan
+        m.runScan()
+        text = status_text()  # before the new scan's first point
+        wait_idle()
+        stopped = not m._status_timer.isActive()
+    else:
+        text, stopped = '', False
+    check(f'a new scan starts the strip at point 0, and its timer stops when the scan ends ({text.strip()})',
+          'Stage1 0/5' in text and 'Rot2 0/2' in text and stopped)
+
+
+scenario('status', status_and_save_boxes)
+
+
+def pol_status():
+    setup('pol', stage_delay=0.02)
+    ui.iRot1.setValue(0.0); ui.rotary1Step.setValue(30.0); ui.rotary1StepNO.setValue(2)  # the filter out / in
+    seen, parts = set(), set()
+    real_update = m.update_curr_stepNOs
+
+    def after_point(numbers):  # the strip as it stands after every scan point (the real slot, then its text)
+        real_update(numbers)
+        text = status_text()
+        seen.update(re.findall(r'Pol (\d)/4', text))
+        parts.update(re.findall(r'(Rot\d) \d', text))
+
+    m.update_curr_stepNOs = after_point  # runScan connects the scan thread's signal to it
+    m.runScan()
+    wait_idle()
+    del m.update_curr_stepNOs
+    check(f'two rotaries stepping together (independent, 2 x 2): the strip shows Pol 1..4 of 4, no per-rotary numbers '
+          f'(seen {sorted(seen)}, rotary parts {sorted(parts)})', seen == {'1', '2', '3', '4'} and not parts)
+    ui.Rot_stages_couple.setChecked(True)
+    totals = m.scan_status_totals() if hasattr(m, 'scan_status_totals') else {}
+    ui.Rot_stages_couple.setChecked(False)
+    check(f'coupled rotaries with 2 states each: Pol 2 states in total {totals}', totals.get('pol') == 2)
+
+
+scenario('pol', pol_status)
 
 passed = sum(results)
 report(f"RESULT {Path(__file__).name} on {SRC.name}: {passed}/{len(results)} passed")
