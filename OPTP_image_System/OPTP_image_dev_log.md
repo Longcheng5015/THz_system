@@ -484,3 +484,23 @@ This document records the overall development and debugging history for the OPTP
   - Older than v2.6 in Imaging: ScanT with the iTC unticked is accepted and measures once at the present temperature (as in MO); a Stage1 / Stage2 connection that fails after the device was stored passes the readiness check; a coupled image with a constant Rotary1 has zero width; the "At point" metric picks points in dataset order, not in acquisition order (2D_THz); the module docstring still says MO.
   - The strip says "Pol k/N" also when Rotary1 / Rotary2 are the X / Y grid.
 - Not checked: real instruments (the flip mount, a queue of images in the lab); opening and saving the `.ui` in Designer; a second Qt version.
+
+### OPTP Imaging v2.6 - the folder chosen with "..." is used (in place)
+- Date: 2026-12-25
+- Main change: the save folder chosen with "..." (Browse) is now where the program saves. Before, Browse only showed the folder in the save path box, and the data files, the ScanLog, the Live Process file and the Exp. Conf. suggestion stayed in the date folder set at start-up. This was listed under "Found, NOT changed" in the v2.6 entry (as in MO) and is older than v2.6. Fixed in place in `OPTP_iTC_image_v2.6.py`; the version is unchanged.
+- Details:
+  - `customize_data_save_path` now also sets `self.dataSave_path`, as OPTP v5.0, THz Emission PIStage v2.8 and ThorlabsStage v1.6 do. What reads it follows the chosen folder from then on:
+    - the data files;
+    - the ScanLog file (`ScanLog_<date>.txt`; its path is still fixed when a scan starts);
+    - the Live Process file: from the next printed line, a new file with a session header in the chosen folder;
+    - the Exp. Conf. suggestion, and the folder where Imp. Conf. and Queue Conf. open.
+  - The screenshot still goes beside the latest data file when there is one (unchanged, as in OPTP). A screenshot taken between Browse and the next scan therefore lands in the earlier data file's folder; before the session's first data file it goes to the chosen folder.
+  - "..." cannot be pressed during a scan or between queued scans (it is disabled like the other buttons), so a scan or a queue never changes folder midway. Cancel keeps the folder. The choice is not saved: after a restart the date folder is used again.
+  - Not ported: OPTP's `is_custom_save_path` and its new date folder at each scan start. Imaging still sets the date folder once, at start-up, so a session running past midnight keeps writing into the start-up day's folder, as before. (The v2.0 entry's "the new day folder set by a scan" describes OPTP; Imaging has no such step.)
+  - Unchanged: the Browse dialog opens in the home folder; the path keeps the forward slashes the dialog returns (the ScanLog's "Save folder" line shows `C:/...`).
+- Verification (opto_test; native platform with the window off screen; no hardware; temporary settings and data; no mail; `SYS_COM_MAIL_DIR` pointed at an empty folder):
+  - `test_img_queue.py`, new scenario `browse` (6 checks, through the real "..." button with the dialog replaced): the box and the save path show the chosen folder; a queue of two recipes writes both data files and the ScanLog ("Queue scan 1/2", "Queue finished", "Save folder") there, nothing in the earlier folder, and no new date folder; console text goes to the Live Process file there; a cancelled Browse keeps the folder and the next Run's file goes there; Exp. Conf. suggests a file there; Save Screenshot lands beside the last data file there, and in the folder itself when there is no data file.
+  - 164/164 on v2.6 (three runs). With the new line removed in memory: 158/164, exactly the six new checks fail.
+  - Existing tests on the fixed v2.6, the same counts as before: `test_realtime_reader img` 27/27, `test_rotary_coupling img` 20/20, `test_v19_port_point_io img` 42/42, `test_v43_live_process_file` 10/10, `test_thz_lockin_leds` 19/19 (from `OPTP_image_System`), `test_thz_notify` 29/29. Nothing written into `TPOP_Data`.
+  - Codex review (read-only): no defect in the fix; the queue docstring, which still said "the save folder set at start-up", was corrected. Found, NOT changed (older than this fix; OPTP shares 2): a screenshot taken during a temperature scan's stabilization after a Browse can replace the previous scan's PNG (OPTP clears `fullFilePath` at scan start); a chosen folder that disappears or becomes unwritable is noticed only when the scan writes; a queue whose first recipe cannot be applied writes its stop line into the previous scan's ScanLog; the new scenarios expect one ScanLog and would fail on a queue across midnight.
+- Not checked: choosing a folder on the lab PC (another drive, a network folder) with real instruments.

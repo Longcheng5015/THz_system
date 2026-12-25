@@ -44,6 +44,9 @@ instruments that record every move. Stage2 (Newport PM500, um) is the swept THz 
    the Lock-in reading boxes show the scan's readings (nan for a failed read; outside a scan the slot leaves them).
    Stop also ends the search's settle wait at once and discards a search stopped at its last read; a Stop pressed
    during the Block before a temperature change ends the scan before the ramp.
+10. Browse ("..."): the chosen folder is where the program saves from then on (before the fix it was only shown):
+   the data files and the ScanLog of a queue, the Live Process file, the screenshot and the Exp. Conf. suggestion;
+   nothing goes to the folder used before and no date folder is made. A cancelled Browse keeps the chosen folder.
 
     python OPTP_System/tests/test_mo_queue.py [path to the GUI .py, default MO v3.6]
 
@@ -1695,6 +1698,66 @@ def reading_boxes_both():
 
 
 scenario('reading boxes 2', reading_boxes_both)
+
+
+# ---- 10. the save folder chosen with "..." (Browse) ----
+def browse_save_folder():
+    setup('browse')
+    before = Path(m.dataSave_path)  # the folder in use before Browse (this scenario's start-up folder)
+    chosen = TMP / 'browse_chosen'  # not a "_day" folder: files() and scanlog() do not look there
+    chosen.mkdir()
+    today = datetime.now().strftime('%Y-%m-%d')
+    real_dir, real_save = vars(QFileDialog)['getExistingDirectory'], vars(QFileDialog)['getSaveFileName']
+    suggested = []
+    try:
+        QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: chosen.as_posix())  # with /, as Qt returns it
+        ui.browseButton.click()
+        check('Browse: the save path box shows the chosen folder, and the program saves there',
+              ui.dataSavePath.text() == chosen.as_posix() and m.dataSave_path == chosen.as_posix(),
+              (ui.dataSavePath.text(), m.dataSave_path))
+        probe = f'browse probe {time.time()}\n'
+        m.mirror_console_text(probe)  # what the console mirror streams call for every print (the terminal echo left out)
+        live, old_live = chosen / f'LiveProcess_{today}.txt', before / f'LiveProcess_{today}.txt'
+        in_chosen = live.exists() and probe in live.read_text(encoding='utf-8')
+        in_before = old_live.exists() and probe in old_live.read_text(encoding='utf-8')
+        check('after Browse the Live Process file is written in the chosen folder', in_chosen and not in_before,
+              (in_chosen, in_before))
+        QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (suggested.append(a[2]), ('', ''))[1])  # Cancel
+        ui.exportScanConfig.click()
+        check('after Browse Exp. Conf. suggests a file in the chosen folder',
+              len(suggested) == 1 and Path(suggested[0]).parent == chosen, suggested)
+        paths = [config('q_br1.json', 10.0, 5.0, 45.0, 22.5, 'brA'), config('q_br2.json', 12.0, 30.0, 56.25, 22.5, 'brB')]
+        idle = run_queue(paths)
+        h5 = sorted(p.name for p in chosen.glob('*.h5'))
+        logs = [p.name for p in chosen.glob('ScanLog_*.txt')]
+        log = (chosen / f'ScanLog_{today}.txt').read_text(encoding='utf-8') if logs else ''
+        left = sorted(p.name for p in before.iterdir() if p.suffix == '.h5' or p.name.startswith('ScanLog_'))
+        check('a queue of 2 scans after Browse: both data files and the ScanLog in the chosen folder; nothing in the '
+              'folder used before; no new date folder',
+              idle and not warnings and len(h5) == 2 and logs == [f'ScanLog_{today}.txt']
+              and 'Queue scan 1/2 (q_br1.json)' in log and 'Queue scan 2/2 (q_br2.json)' in log
+              and f'Save folder : {chosen.as_posix()}' in log and not left and not folder_calls,
+              (h5, logs, left, folder_calls, warnings))
+        ui.saveScreenshot.click()
+        pngs, old_pngs = sorted(p.name for p in chosen.glob('*.png')), sorted(p.name for p in before.glob('*.png'))
+        check('the screenshot after the queue goes beside its last data file, in the chosen folder',
+              pngs == [Path(m.fullFilePath).stem + '.png'] and not old_pngs and not warnings, (pngs, old_pngs, warnings))
+        QFileDialog.getExistingDirectory = staticmethod(lambda *a, **k: '')  # Cancel
+        ui.browseButton.click()
+        kept = (ui.dataSavePath.text(), m.dataSave_path)
+        next_second()
+        ui.runButton.click()
+        idle = wait_idle()
+        h5_after = sorted(p.name for p in chosen.glob('*.h5'))
+        old_h5 = sorted(p.name for p in before.glob('*.h5'))
+        check("a cancelled Browse keeps the chosen folder: the box, the save path and the next Run's data file",
+              kept == (chosen.as_posix(), chosen.as_posix()) and idle and len(h5_after) == 3 and not old_h5,
+              (kept, h5_after, old_h5))
+    finally:
+        QFileDialog.getExistingDirectory, QFileDialog.getSaveFileName = real_dir, real_save
+
+
+scenario('browse', browse_save_folder)
 
 
 passed = sum(results)

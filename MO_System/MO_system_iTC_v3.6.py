@@ -1723,7 +1723,8 @@ class moSys:
         checked when it starts, as for any Run. The next queued scan is applied and started when a scan has
         ended normally without NaN points (on_scan_finished, on_scan_thread_finished); otherwise the queue stops
         with a ScanLog line naming the scan (stop_scan_queue). To go on, queue the files from that scan on.
-        All queued scans write to the save folder set at start-up, as every Run does here (runScan keeps it).
+        All queued scans write to the save folder in use when the queue starts (the start-up date folder or the one
+        chosen with "..."), as every Run does here; "..." is disabled while the queue runs.
         """
         try:
             if self._scanning or self._scan_queue_total:
@@ -2148,6 +2149,7 @@ class moSys:
             data_save_path_box = getattr(self.ui, 'dataSavePath', None)
             if data_save_path_box is not None:
                 data_save_path_box.setText(folder_path)
+                self.dataSave_path = folder_path  # the data, ScanLog and Live Process files go here (before: only shown)
                 print(f"✓ Save path displayed in 'dataSavePath' QLineEdit: {folder_path}\n")
             else:
                 print(f"Warning: dataSavePath box 'dataSavePath' not found in UI")

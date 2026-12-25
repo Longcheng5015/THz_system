@@ -45,6 +45,9 @@ of the image grid.
    calibration table; whether the plot draws each image over its grid (each pixel centred on its point); the recipe
    identifiers, a recipe written by v2.5's own code, v2.5's own validator, recipes of other systems refused; Manu.
    Cali. loading a real calibration file.
+12. The "..." button (Browse): the folder chosen there is where the data files, the ScanLog, the Live Process
+   file, the screenshot and the suggested export name go from then on, not only what the save path box shows;
+   a cancelled dialog keeps it; no new date folder.
 
     python OPTP_System/tests/test_img_queue.py [path to the GUI .py, default OPTP Imaging v2.6]
 
@@ -2418,6 +2421,100 @@ def manual_calibration_file():
 
 
 scenario('manual calibration', manual_calibration_file)
+
+
+# ---- 12. the "..." button (Browse) ----
+def browse_save_folder():
+    """The "..." button: the folder chosen in its dialog (QFileDialog.getExistingDirectory as the program reaches it,
+    patched to return a folder in the temporary folder, with '/' as Qt gives it) is where the data files, the ScanLog,
+    the Live Process file, the screenshot and the suggested export name go from then on, not only what the save path
+    box shows. A cancelled dialog keeps it. No new date folder: setup_data_folder runs only at start-up."""
+    setup('browse')
+    known_start()
+    before = Path(m.dataSave_path)  # this scenario's start-up folder, in use until "..."
+    custom = TMP / 'browse_custom'
+    custom.mkdir()
+    chosen = custom.as_posix()
+    dialog = ns['QFileDialog']
+    real_dir, real_save = dialog.getExistingDirectory, dialog.getSaveFileName
+    stream, last_file = sys.stdout, None
+    asked, suggested = [], []
+
+    def kept_files(folder):  # data files, ScanLog files and screenshots in a folder
+        return sorted(p.name for p in folder.iterdir() if p.suffix in ('.h5', '.png') or p.name.startswith('ScanLog_'))
+
+    def screenshot():  # Save Screenshot; the path the status bar names
+        ui.statusbar.clearMessage()
+        ui.saveScreenshot.click()
+        said = ui.statusbar.currentMessage()
+        return Path(said[len('Screenshot saved: '):]) if said.startswith('Screenshot saved: ') else None
+
+    old = kept_files(before)
+    try:
+        dialog.getExistingDirectory = staticmethod(lambda *a, **k: (asked.append(a[1]), chosen)[1])
+        ui.browseButton.click()
+        check(f'"...": the save path box shows the chosen folder and the program saves there (dataSave_path '
+              f'{m.dataSave_path})',
+              len(asked) == 1 and ui.dataSavePath.text() == chosen and Path(m.dataSave_path) == custom,
+              (asked, ui.dataSavePath.text(), m.dataSave_path))
+        paths = [config('q_browse1.json', 10.0, 5.0, 45.0, 22.5), config('q_browse2.json', 12.0, 30.0, 56.25, 22.5)]
+        idle = run_queue(paths)
+        h5, logs = sorted(p.name for p in custom.glob('*.h5')), sorted(custom.glob('ScanLog_*.txt'))
+        log = logs[0].read_text(encoding='utf-8') if len(logs) == 1 else ''
+        check(f'a queue of 2 scans after "...": both data files and the ScanLog in the chosen folder ({h5}, '
+              f'{[p.name for p in logs]}), nothing new in the folder before, no new date folder',
+              idle and not warnings and len(h5) == 2 and 'Queue scan 1/2 (q_browse1.json)' in log
+              and 'Queue finished: all 2 queued scans have run' in log and f'Save folder : {chosen}' in log
+              and kept_files(before) == old and not folder_calls,
+              (kept_files(before), folder_calls, warnings, [p.name for p in custom.iterdir()]))
+        if isinstance(stream, ns['ConsoleMirrorStream']) and stream.emit == m.mirror_console_text:
+            token = f'browse probe {time.time()}'
+            with stream.lock:
+                terminal, stream.terminal = stream.terminal, None  # the probe line stays out of this report
+            try:
+                stream.write(token + '\n')  # as any print() of the program reaches the Live Process mirror
+            finally:
+                with stream.lock:
+                    stream.terminal = terminal
+            live = [p.name for p in custom.glob('LiveProcess_*.txt') if token in p.read_text(encoding='utf-8')]
+            elsewhere = [p.name for p in before.glob('LiveProcess_*.txt') if token in p.read_text(encoding='utf-8')]
+            check(f'Live Process after "...": console text goes to LiveProcess_<date>.txt in the chosen folder {live}',
+                  len(live) == 1 and not elsewhere, (live, elsewhere))
+        else:
+            report('SKIP Live Process after "...": the console mirror is not active in this test')
+        dialog.getExistingDirectory = staticmethod(lambda *a, **k: (asked.append(a[1]), '')[1])
+        ui.browseButton.click()  # Cancel in the dialog
+        kept = (ui.dataSavePath.text(), m.dataSave_path)
+        next_second()
+        ui.runButton.click()
+        idle = wait_idle()
+        h5 = sorted(p.name for p in custom.glob('*.h5'))
+        check(f'a cancelled "..." keeps the chosen folder: the box and dataSave_path {kept}, the next Run\'s data file '
+              f'there ({len(h5)} data files)',
+              len(asked) == 2 and kept == (chosen, chosen) and idle and len(h5) == 3 and kept_files(before) == old
+              and not folder_calls, (kept, kept_files(before), folder_calls))
+        dialog.getSaveFileName = staticmethod(lambda *a, **k: (suggested.append(a[2]), ('', ''))[1])
+        ui.exportScanConfig.click()
+        check(f'Exp. Conf. after "...": the suggested file is in the chosen folder {suggested}',
+              len(suggested) == 1 and Path(suggested[0]).parent == custom and not list(custom.glob('*.json')), suggested)
+        last_file = m.fullFilePath
+        beside = screenshot()  # beside the latest data file
+        m.fullFilePath = None  # as before the first data file of a session: into the save folder
+        next_second()  # a name of its own (the time of day)
+        first = screenshot()
+        shots = (beside, first)
+        check(f'Save Screenshot after "...": beside the last data file and, before any data file, into the save folder, '
+              f'both in the chosen folder {[p and p.name for p in shots]}',
+              beside == Path(last_file).with_suffix('.png') and first != beside
+              and all(p is not None and p.parent == custom and p.is_file() for p in shots)
+              and kept_files(before) == old and not warnings, (shots, last_file, warnings))
+    finally:
+        dialog.getExistingDirectory, dialog.getSaveFileName = real_dir, real_save
+        if last_file is not None:
+            m.fullFilePath = last_file
+
+
+scenario('browse', browse_save_folder)
 
 
 passed = sum(results)
