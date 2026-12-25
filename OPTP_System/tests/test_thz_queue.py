@@ -1,6 +1,7 @@
-"""THz Emission PIStage v2.6 (Queue Conf. and negative rotary steps from v2.4; Ref. Block, the order window, the
-Scan Queue box and the Block/Pass button from v2.5; the status bar strip and read-only save boxes from v2.6), with
-the real scan worker and fake instruments that record every move.
+"""THz Emission PIStage v2.7 (Queue Conf. and negative rotary steps from v2.4; Ref. Block, the order window, the
+Scan Queue box and the Block/Pass button from v2.5; the status bar strip and read-only save boxes from v2.6; set-once
+settings moved to Inst. Config. and dimmed inactive instruments from v2.7), with the real scan worker and fake
+instruments that record every move.
 
 1. The rotary step boxes take -99.99 .. 99.99 with 3 decimals (5.625 stays 5.625); every value in that
    range fits the box (native platform, real fonts), and a configuration with a negative step validates.
@@ -35,8 +36,12 @@ the real scan worker and fake instruments that record every move.
    state and "last scan" afterwards; totals follow the planner (segments, step 0); a new scan starts at point 0;
    its text never widens the window. Save Name and the save path are read-only grey readouts as high as the line
    edit beside them, and the "..." button stays square and shows its three dots.
+7. v2.7: the Pass channel and Record's settle / average move to Inst. Config. > PM config (the iTC settings stay
+   in the Mercury iTC box); they are still recipe fields and still disabled during a scan; the minimum window
+   width drops. An instrument box whose 'active' box is unticked has a grey title and labels (also after Imp.
+   Conf.); nothing moves when it changes.
 
-    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.6]
+    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.7]
 
 No hardware, no mail. Native platform with the window off screen (the text-fit checks need the real fonts).
 QSettings and data go to a temporary folder that is removed at the end.
@@ -63,7 +68,7 @@ if importlib.util.find_spec('pipython') is None:  # PIStage imports the PI drive
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
-       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.6.py')
+       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.7.py')
 os.chdir(SRC.parent)
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
@@ -103,6 +108,8 @@ ns['print'] = lambda *args, **kwargs: None  # the module's prints stay out of th
 warnings, questions, ANSWER = [], [], [QMessageBox.Yes]
 QMessageBox.warning = staticmethod(lambda *args, **kwargs: warnings.append(args[2]))
 QMessageBox.question = staticmethod(lambda *args, **kwargs: (questions.append(args[2]), ANSWER[0])[1])
+infos = []
+QMessageBox.information = staticmethod(lambda *args, **kwargs: infos.append(args[2]))
 
 app = QApplication.instance() or QApplication([])
 m = ns['moSys']()
@@ -113,6 +120,7 @@ for _ in range(5):
     app.processEvents()
 OPEN = (ui.width(), ui.height())  # the opening size
 START_STATUS = m._scan_status.text() if hasattr(m, '_scan_status') else None  # the strip right after start-up
+START_DIM = {g: getattr(ui, g).property('inactive') for g in ('lockin1Group', 'stage1Group', 'rotary2Group', 'FlipMount')}
 results = []
 
 
@@ -1039,6 +1047,114 @@ def pol_status():
 
 
 scenario('pol', pol_status)
+
+
+# ---- 7. v2.7: set-once settings on Inst. Config., dimmed inactive instruments ----
+def moved_settings():
+    homes = {'fmPassCh': 'configTab2', 'pmSettle': 'configTab2', 'pmAvgNO': 'configTab2',
+             'waitiTC': 'groupBox', 'HeaterLim': 'groupBox', 'T_stab_cnt': 'groupBox'}  # groupBox: Mercury iTC
+    where = {n: next((page for page in set(homes.values()) if getattr(ui, page, None) is not None
+                      and getattr(ui, page).isAncestorOf(getattr(ui, n))), 'Scan tab / iTC box') for n in homes}
+    tabs = [ui.configTabs.tabText(i) for i in range(ui.configTabs.count())]
+    check(f'set-once settings on Inst. Config. > PM config, the iTC settings in the Mercury iTC box ({tabs})',
+          where == homes and tabs == ['PM config', 'Notify'], where)
+    m.set_ControlsEnabledDuringScan(True)
+    during = {n: getattr(ui, n).isEnabled() for n in homes}
+    m.set_ControlsEnabledDuringScan(False)
+    after = all(getattr(ui, n).isEnabled() for n in homes)
+    fields = [n for n in homes if n in m.SCAN_CONFIG_FIELDS]
+    check('moved settings: disabled during a scan, enabled after it; the recipe fields among them stay recipe fields',
+          not any(during.values()) and after and fields == ['fmPassCh', 'pmSettle', 'pmAvgNO', 'waitiTC', 'T_stab_cnt'],
+          (during, fields))
+    width = ui.minimumSizeHint().width()
+    check(f'the minimum window width drops (v2.6 1607 px, now {width} px)', width < 1607)
+    check('the AutoBlock tooltip says where the Pass channel is now', 'PM config' in ui.AutoBlock.toolTip())
+    ui.tabWidget.setCurrentIndex(1)
+    ui.configTabs.setCurrentWidget(ui.configTab2)
+    for _ in range(6):
+        app.processEvents()
+    ui.pmAvgNO.setValue(1000)
+    le = ui.pmAvgNO.lineEdit()
+    le.setCursorPosition(len(le.text()))
+    mid = le.height() // 2
+    shown = le.cursorPositionAt(QPoint(3, mid)) == 0 and le.cursorPositionAt(QPoint(le.width() - 3, mid)) == len(le.text())
+    widths = (ui.pmSettle.width(), ui.pmAvgNO.width(), ui.pmWavelength.width())
+    ui.pmAvgNO.setValue(10)
+    ui.tabWidget.setCurrentIndex(0)
+    check(f'PM config: Record settle and average as wide as the other boxes {widths}, 1000 shown in full',
+          widths[0] == widths[1] == widths[2] and shown)
+    setup('passchannel')
+    other = ui.fmPassCh.itemText(1 - ui.fmPassCh.currentIndex())
+    path = config('q_ch.json', 10.0, 5.0, 45.0, 22.5, 'ch', fmPassCh=other)
+    infos.clear()
+    m.import_scan_config(str(path))
+    check(f'a recipe that changes the Pass channel says so: {infos[-1:]}',
+          len(infos) == 1 and f'-> {other}' in infos[0] and ui.fmPassCh.currentText() == other)
+    infos.clear()
+    m.import_scan_config(str(path))  # the same channel again: nothing to say
+    check('importing a recipe with the same Pass channel says nothing', not infos, infos)
+    ui.fmPassCh.setCurrentIndex(0)
+
+
+scenario('moved', moved_settings)
+
+
+def dimming():
+    setup('dim')  # Stage1, Rot1, Rot2, Lock-in 1, flip mount active; Stage2, Rot3, Lock-in 2, iTC, power meter not
+
+    def dim(group):
+        g = getattr(ui, group)
+        return g.property('inactive'), all(l.property('inactive') == g.property('inactive') for l in g.findChildren(type(ui.label_42)))
+
+    def darkest(label):
+        for _ in range(3):
+            app.processEvents()
+        img = label.grab().toImage()
+        return min(min(img.pixelColor(x, y).red(), img.pixelColor(x, y).green(), img.pixelColor(x, y).blue())
+                   for x in range(img.width()) for y in range(img.height()))
+
+    check(f'right after start-up every instrument box is dimmed (no active box ticked yet) {START_DIM}',
+          all(v is True for v in START_DIM.values()))
+    states = {g: dim(g) for g in ('stage1Group', 'stage2Group', 'rotary3Group', 'lockin2Group', 'FlipMount', 'groupBox')}
+    check('inactive instrument boxes are dimmed (title and labels), active ones not',
+          states == {'stage1Group': (False, True), 'stage2Group': (True, True), 'rotary3Group': (True, True),
+                     'lockin2Group': (True, True), 'FlipMount': (False, True), 'groupBox': (True, True)}, states)
+    ui.tabWidget.setCurrentIndex(0)
+    for _ in range(6):
+        app.processEvents()
+    pos = lambda g: (getattr(ui, g).mapTo(ui, QPoint()), getattr(ui, g).size())
+    groups = ('stage1Group', 'stage2Group', 'rotary1Group', 'rotary3Group', 'lockin1Group', 'lockin2Group', 'FlipMount', 'groupBox_4')
+    before = {g: pos(g) for g in groups}
+    find = lambda g: next(l for l in getattr(ui, g).findChildren(type(ui.label_42)) if 'iPos' in l.text())
+    grey, black = darkest(find('stage2Group')), darkest(find('stage1Group'))
+    ui.activeStage2.setChecked(True)
+    for _ in range(6):
+        app.processEvents()
+    after = {g: pos(g) for g in groups}
+    lit = dim('stage2Group')
+    check(f'ticking active undims at once and nothing moves; label text {grey} (dimmed) vs {black} (active) darkest grey level',
+          lit == (False, True) and before == after and grey >= 120 and black <= 90, (lit, [g for g in groups if before[g] != after[g]]))
+    expected = (('activeLockin1', 'lockin1Group'), ('activeLockin2', 'lockin2Group'), ('activeStage1', 'stage1Group'),
+                ('activeStage2', 'stage2Group'), ('activeRot1', 'rotary1Group'), ('activeRot2', 'rotary2Group'),
+                ('activeRot3', 'rotary3Group'), ('activeFlipMount', 'FlipMount'), ('activePowerMeter', 'groupBox_4'),
+                ('activeiTC', 'groupBox'), ('ScanT', 'groupBox_2'))
+    wrong = []
+    for box, group in expected:
+        b = getattr(ui, box)
+        start = b.isChecked()
+        others = {g: getattr(ui, g).property('inactive') for _, g in expected if g != group}
+        b.setChecked(not start)
+        if getattr(ui, group).property('inactive') != start or {g: getattr(ui, g).property('inactive') for g in others} != others:
+            wrong.append(box)
+        b.setChecked(start)
+    check('each of the 11 active boxes dims exactly its own instrument box (Temperature Scan follows ScanT)', not wrong, wrong)
+    path = config('q_dim.json', 10.0, 5.0, 45.0, 22.5, 'dim', activeStage2=False, activeRot3=True)
+    m.import_scan_config(str(path))
+    check('after Imp. Conf. (boxes set with their signals blocked) the dimming follows the file',
+          dim('stage2Group') == (True, True) and dim('rotary3Group') == (False, True), (dim('stage2Group'), dim('rotary3Group')))
+
+
+scenario('dimming', dimming)
 
 passed = sum(results)
 report(f"RESULT {Path(__file__).name} on {SRC.name}: {passed}/{len(results)} passed")

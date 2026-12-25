@@ -1206,3 +1206,50 @@ This document records the overall development and debugging history for the THz 
     - It found the Rot1/Rot3 numbers on the strip and the 20 px boxes with the one-dot "...". Both are fixed above, as are its smaller points: the strip blank at start-up, the clock, an unused import, and test gaps for totals, the per-scan reset and the timer.
     - Items 1-4 of "Found, NOT changed" come from it.
   - Not checked: real instruments; the strip during a real 16-set queue; opening and saving the .ui in Designer.
+
+### PIStage v2.7 - Pass channel and Record settings on Inst. Config.; inactive instruments greyed
+- Date: 2026-12-25
+- Main change: proposals 2 and 5 of the UI density review, chosen by the user (v2.6 itself looked almost unchanged to them).
+  - The flip mount Pass channel and Record's settle time and averages are set once, so they left the Scan tab for Inst. Config. > PM config.
+  - An instrument box whose 'active' box is unticked shows its title and labels in grey.
+- Details:
+  - `fmPassCh`, `pmSettle` and `pmAvgNO` moved, by script and with unchanged names, to rows 3-5 of PM config (`pmGrid`) with new labels:
+    - `pmLabel_settle` "Record settle (s)" and `pmLabel_avg` "Record average (N)"; both boxes were unlabelled on the Scan tab;
+    - `fmLabel_pass` "Flip mount pass".
+  - The Flip Mount row is now activeFlipMount | FM_connect | AutoBlock | Ref. Block | Block/Pass (columnstretch 1,1,3,3,3). The Power Meter row is activePowerMeter | PMLed | Zero | Record | Realtime | display (0,0,1,1,1,1).
+  - The AutoBlock tooltip says where the Pass channel is now; the Pass channel's own tooltip no longer mentions the beam-state light removed in v2.5. Recipes, the queue checks, the scan-disable loop and the tests find the widgets by name, so nothing else changed.
+  - Record settle and average are now as wide as the other PM config boxes (274 px at the opening size). Before, they kept their 28 px from the cramped row, and 1000 showed as "10(".
+  - A recipe that changes the Pass channel says so: a Live Process line and a message naming the old and the new channel. The box is out of sight now, and a wrong channel swaps AutoBlock's Pass and Block. Imp. Conf. and the first scan of a queue can do this; later queued scans cannot, because all queued files must agree on the channel.
+  - Tried and withdrawn at the user's request: moving the iTC Wait, heater limit and stable count to a new "iTC config" tab. It left an empty area in the Mercury iTC box ("極其醜陋難看"). The box was restored line for line from v2.6, and the tab was removed.
+  - Dimming:
+    - a style-sheet rule `*[inactive="true"] { color: #A0A0A0; }`;
+    - `update_inactive_dimming()` sets the dynamic property on each instrument box in `DIM_GROUPS` and on its labels, then re-polishes them: Lock-in 1/2, Stage1/2, Rot1/2/3, Flip Mount, Power Meter, Mercury iTC, and Temperature Scan, which follows ScanT;
+    - it runs at start-up, on every change of those boxes, and after a configuration was applied (`apply_scan_config` sets the boxes with signals blocked);
+    - the controls stay usable, buttons and inputs keep their colours, and nothing moves (measured).
+    - Rot3's coupling and calibration buttons are buttons, so they never grey.
+    - The 'active' boxes start unticked, so right after start-up every box is grey until the instruments in use are ticked or a recipe is loaded.
+  - Window:
+    - the minimum width is 1509 px (1607 in v2.6); the opening size is unchanged at 1661 x 994;
+    - at the opening size the left columns are 399 px wide (442-445 before) and the right column wider; at 1920 x 1032 the layout is as in v2.6;
+    - button texts fit at the three sizes (AutoBlock 69 of 92 px, Ref. Block 68 of 92, Block / Pass 81 of 92 at the minimum size).
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - `test_thz_queue.py`, which now defaults to v2.7: 97/97 on v2.7. On v2.6 the v2.7 checks fail (87/92 before the later checks were added). New checks:
+    - the three settings in PM config, the iTC settings in the Mercury iTC box, the tabs PM config and Notify;
+    - the moved recipe fields still recipe fields, disabled during a scan and enabled after it;
+    - the minimum width below 1607 px (1509); the AutoBlock tooltip;
+    - every box dimmed right after start-up; active ones not; ticking undims at once and nothing moves;
+    - label text darkest grey level 160 dimmed against 26 active; the dimming following an Imp. Conf. file;
+    - each of the 11 active boxes dimming exactly its own box (Temperature Scan following ScanT);
+    - the Record boxes as wide as the others, with 1000 shown in full;
+    - a recipe with the other Pass channel announcing the change, and one with the same channel saying nothing.
+  - Line-removal variants, each failing its own check: dimming after a configuration 91/92, on a box change 91/92, at start-up 92/93, re-polish 91/92, the style rule removed from a copy of the .ui 92/93, the Pass channel message 96/97, Temperature Scan mapped to activeiTC 96/97.
+  - With the path of v2.7:
+    - `test_thz_v13_layout` 25/25 (the Mercury iTC and Temperature Scan boxes on the plot columns, "500.000 K", the square "...", the Rot3 row, the jog rows), `test_thz_main_live_process` 18/18;
+    - `test_thz_notify` 29/29 (one earlier run gave 28/29, its clipboard check, while other test processes ran);
+    - `test_thz_v19_point_io` 44/44, `test_thz_lockin_leds` 19/19, `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27, `test_v43_live_process_file` all checks passed.
+  - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader.
+  - Independent review by a fresh Claude agent: nothing serious.
+    - It found the Pass channel changeable out of sight by a recipe, a test that could not catch a wrong box mapping, the 28 px Record boxes and the stale tooltip text. All are fixed above.
+    - It measured the text fit at the three sizes (nothing clipped; tightest the lock-in readout -8.8888e-05, 69 of 71 px at the minimum size) and dimming costs of about 1 ms per toggle.
+    - It notes that #A0A0A0 on the window background is about 2.3:1 contrast: legible but faint.
+  - Not checked: real instruments; opening and saving the .ui in Designer.
