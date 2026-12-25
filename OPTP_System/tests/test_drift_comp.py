@@ -17,6 +17,7 @@ VERSION = sys.argv[1] if len(sys.argv) > 1 else "3.5"
 VERSION_PARTS = tuple(map(int, VERSION.split('.')))
 NEW_PEAK_RULES = VERSION_PARTS >= (3, 7)
 ANGLE_PEAK_RULES = VERSION_PARTS >= (3, 8)
+UNTICKED_ONE_STATE = VERSION_PARTS >= (5, 0)  # v5.0: an unticked rotary keeps one state (no extra polarization points)
 SRC = os.path.join(SYS_DIR, f"OPTP_system_iTC_v{VERSION}.py")
 os.chdir(SYS_DIR)
 sys.path.insert(0, SYS_DIR)
@@ -506,9 +507,10 @@ if hasattr(ui, 'repeatPeak'):
 
     ui.stage1Step1NO.setValue(2); ui.rotary2Step.setValue(30); ui.rotary2StepNO.setValue(2)
     saved = repeat_run()
-    check("each stage1/polarization context gets searches before Stage2 repeats 2 and 3",
-          len(search_calls) == 2 * (1 + 2 * 2 * 2)
-          and all(f['positions'].shape == (2, 1, 3, 2, 1, 3) and np.isfinite(f['positions']).all() for f in saved))
+    pols = 1 if UNTICKED_ONE_STATE else 2  # Rotary2 is unticked: from v5.0 its 2 states are one polarization context
+    check(f"each stage1/polarization context ({2 * pols}) gets searches before Stage2 repeats 2 and 3",
+          len(search_calls) == 2 * (1 + 2 * pols * 2)
+          and all(f['positions'].shape == (2, 1, 3, pols, 1, 3) and np.isfinite(f['positions']).all() for f in saved))
 
     lockin.peak, lockin.get_x = old_peak, old_get_x
     m.compensate_temperature_drift = old_compensate

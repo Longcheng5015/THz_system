@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT))
 VERSION = sys.argv[1] if len(sys.argv) > 1 else '3.5'
 SRC = ROOT / f'OPTP_system_iTC_v{VERSION}.py'
 NEW_READS = tuple(map(int, VERSION.split('.'))) >= (4, 4)  # v4.4: one SNAP? per lock-in, no 50 ms gap between X and Y
+BLOCK_ABORTS = tuple(map(int, VERSION.split('.'))) >= (5, 0)  # v5.0: a failed Block before a temperature change aborts
 source = SRC.read_text(encoding='utf-8-sig')
 ns = {'__file__': str(SRC), '__name__': 'optp_failure_test'}
 exec(compile(source[:source.rindex('app = QApplication()')], str(SRC), 'exec'), ns)
@@ -260,7 +261,12 @@ check('peak-search read exception aborts before data file', not paths and 'read 
 
 reset(temperature=True); m.flipmount.fail_block = True
 data, paths, log = run()
-check('block failure still allows temperature scan as requested', np.all(data['lockin1_X'] == 1) and 'Scan finished' in log)
+if BLOCK_ABORTS:  # the beam must stay blocked through every ramp (TEST 3): no ramp, no Pass, no measurement
+    check('block failure before the temperature change aborts the scan: no Pass, no reading, no data file, logged',
+          not paths and not m.lockin1.reads and 1 not in m.flipmount.moves
+          and 'Scan aborted' in log and 'could not block the beam before the change to' in log)
+else:
+    check('block failure still allows temperature scan as requested', np.all(data['lockin1_X'] == 1) and 'Scan finished' in log)
 
 reset(temperature=True)
 observed = []

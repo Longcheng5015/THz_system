@@ -1,7 +1,7 @@
-"""THz Emission PIStage v2.7 (Queue Conf. and negative rotary steps from v2.4; Ref. Block, the order window, the
+"""THz Emission PIStage v2.8 (Queue Conf. and negative rotary steps from v2.4; Ref. Block, the order window, the
 Scan Queue box and the Block/Pass button from v2.5; the status bar strip and read-only save boxes from v2.6; set-once
-settings moved to Inst. Config. and dimmed inactive instruments from v2.7), with the real scan worker and fake
-instruments that record every move.
+settings moved to Inst. Config. and dimmed inactive instruments from v2.7; the review fixes of v2.8), with the real
+scan worker and fake instruments that record every move.
 
 1. The rotary step boxes take -99.99 .. 99.99 with 3 decimals (5.625 stays 5.625); every value in that
    range fits the box (native platform, real fonts), and a configuration with a negative step validates.
@@ -40,8 +40,17 @@ instruments that record every move.
    in the Mercury iTC box); they are still recipe fields and still disabled during a scan; the minimum window
    width drops. An instrument box whose 'active' box is unticked has a grey title and labels (also after Imp.
    Conf.); nothing moves when it changes.
+8. v2.8: a failed flip mount move shows the beam state as unknown, not the last confirmed one (also through the
+   scan's signal); a data file never overwrites an existing one (_2 is added); the status strip's polarization
+   total follows the planner (an unticked rotary that keeps several states adds none since the follow-ups); the
+   Queue Conf. tooltip names one data file per temperature point and the order window.
+9. Review follow-ups: a Block that fails before a temperature change, or for Record, aborts the scan (no ramp
+   and no Pass with the mount not answering; the queue stops; the end Block is still sent); in Independent an
+   unticked rotary that keeps several states in its boxes adds no points (data file, reads, strip); during a
+   scan the Lock-in reading boxes show the scan's readings (nan for a failed read; outside a scan the slot leaves
+   them); a Stop pressed during the Block before a temperature change ends the scan before the ramp.
 
-    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.7]
+    python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.8]
 
 No hardware, no mail. Native platform with the window off screen (the text-fit checks need the real fonts).
 QSettings and data go to a temporary folder that is removed at the end.
@@ -68,7 +77,7 @@ if importlib.util.find_spec('pipython') is None:  # PIStage imports the PI drive
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = (Path(sys.argv[1]).resolve() if len(sys.argv) > 1
-       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.7.py')
+       else ROOT / 'THz_emission_system/THz_emission_system_PIStage_v2.8.py')
 os.chdir(SRC.parent)
 sys.path.insert(0, str(SRC.parent))
 source = SRC.read_text(encoding='utf-8-sig')
@@ -490,7 +499,9 @@ scenario('nan', lambda: stop_case(
 
 def press_stop():
     deadline = time.monotonic() + 10
-    while not (m._scanning and len(calls) > 3) and time.monotonic() < deadline:
+    strip = hasattr(m, '_scan_status')  # v2.6: the Pass is recorded before its signal reaches the strip
+    while not (m._scanning and len(calls) > 3 and (not strip or 'Beam PASS' in status_text())) \
+            and time.monotonic() < deadline:
         app.processEvents()
         time.sleep(0.005)
     check('Queue Conf. is disabled during a scan', not ui.queueScanConfig.isEnabled())
@@ -584,6 +595,10 @@ def end_block_fails():
           and 'Queue stopped at scan 1/3 (q_set1.json): the beam could not be blocked at the end of the scan' in log
           and any(r == 'Scan finished - beam NOT blocked' for r, _ in mails),
           ([p.name for p in files()], [l for l in log.splitlines() if 'Beam' in l or 'Queue' in l], mails))
+    if hasattr(m, '_scan_status') and 'v2.7' not in SRC.name and 'v2.6' not in SRC.name:
+        check('after that failed end Block the button and the strip show the beam state as unknown (v2.8)',
+              'Beam ?' in status_text() and ui.fmManual.text() == 'Block / Pass' and m._fm_blocked_since is None,
+              (status_text(), ui.fmManual.text(), m._fm_blocked_since))
 
 
 scenario('endblock', end_block_fails)
@@ -1155,6 +1170,247 @@ def dimming():
 
 
 scenario('dimming', dimming)
+
+
+# ---- 8. v2.8: review fixes ----
+def review_fixes():
+    setup('fixes')
+
+    class ReadFails:  # the move is made, but the position cannot be read back
+        def move_to(self, position):
+            calls.append(('flipmount', position))
+
+        def position(self):
+            raise OSError('simulated read error')
+    m.show_flipmount_state(True)  # last confirmed: blocked
+    m.flipmount = ReadFails()
+    ok = m.set_flipmount_blocked(False)
+    check('a failed flip mount move (read error) shows the beam state as unknown, not the last confirmed BLOCKED',
+          not ok and 'Beam ?' in status_text() and ui.fmManual.text() == 'Block / Pass' and not ui.fmManual.isChecked(),
+          (ok, status_text(), ui.fmManual.text()))
+    m.show_flipmount_state(True)
+    thread = m.scan_Thread
+    if thread is not None:
+        thread.fm_block_led.emit(None)
+        app.processEvents()
+    check("the scan's beam signal carries 'unknown' (None) to the button and the strip",
+          thread is not None and 'Beam ?' in status_text() and ui.fmManual.text() == 'Block / Pass', status_text())
+    m.flipmount = FAKE_FM[0]
+    # a data file name that exists already is not overwritten
+    setup('collide')
+    folder = TMP / 'collide_day1'
+    folder.mkdir(exist_ok=True)
+    import h5py as _h5
+    with _h5.File(folder / 'fixed_name.h5', 'w') as f:
+        f.create_dataset('marker', data=7)
+    m.setup_dataFile_Name = lambda add_str=None: 'fixed_name'
+    try:
+        idle = run_queue([config('q_collide.json', 10.0, 5.0, 45.0, 22.5, 'coll')])
+    finally:
+        del m.setup_dataFile_Name
+    with _h5.File(folder / 'fixed_name.h5', 'r') as f:
+        kept = 'marker' in f and int(f['marker'][()]) == 7
+    check('a data file whose name exists already goes to name_2.h5; the old file is kept',
+          idle and kept and (folder / 'fixed_name_2.h5').exists(), sorted(p.name for p in folder.glob('*.h5')))
+    # polarization total with an unticked rotary that keeps several states (since the follow-ups: it adds none)
+    setup('poltotal')
+    ui.rotary3Step.setValue(0.3)
+    ui.rotary3StepNO.setValue(2)
+    totals = m.scan_status_totals()
+    check('status strip: an unticked Rotary3 with 2 states adds no polarization states (Rot2 k/2, as the scan)',
+          'pol' not in totals and totals.get('rotary2') == 2, totals)
+    ui.Rot_stages_couple.setChecked(True)
+    ui.activeRot1.setChecked(False)  # coupled needs equal counts: Rotary2 alone, the unticked Rotary3 does not count
+    totals = m.scan_status_totals()
+    check('status strip: coupled rotaries count only the ticked ones (Rot2 k/2)', 'pol' not in totals and totals.get('rotary2') == 2,
+          totals)
+    ui.Rot_stages_couple.setChecked(False)
+    ui.activeRot1.setChecked(True)
+    ui.rotary3StepNO.setValue(1)
+    tip = ui.queueScanConfig.toolTip()
+    check('the Queue Conf. tooltip names one data file per temperature point and the order window',
+          'one data file per point' in tip and 'order window' in tip, tip[:200])
+    # a queue whose first scan cannot start: no scan worker blocks the beam, so the queue does (AutoBlock on)
+    setup('firstfail')
+    FAKE_FM[0].pos = 1  # the beam passes, as after an alignment
+    m.check_instruments_ready = lambda values=None: [] if values is not None else ['Stage1']  # lost after the checks
+    try:
+        idle = run_queue([config('q_first.json', 10.0, 5.0, 45.0, 22.5, 'first')])
+    finally:
+        del m.check_instruments_ready
+    check('a queue whose first scan cannot start blocks the beam and says so (AutoBlock on)',
+          idle and not files() and FAKE_FM[0].pos == 2 and any('the beam was blocked' in r for r, _ in mails),
+          (FAKE_FM[0].pos, [r for r, _ in mails]))
+
+
+scenario('review fixes', review_fixes)
+
+# ---- 9. review follow-ups ----
+class PowerMeter:
+    """Like thorlabs_PM100D as Record uses it."""
+    def measure_power(self):
+        return 0.001
+
+    def get_wavelength_nm(self):
+        return 800.0
+
+
+def ramp_block_fails():
+    """A Block that fails before a temperature change: no ramp with the sample exposed."""
+    setup('rampblock', block_fail_on=(1,))
+    FAKE_FM[0].pos = 1  # the beam passes, as after an alignment
+    ramps = []
+    m.mercuryiTC = object()
+    m.tp_manager.temp_sequence = [300.0]
+    m.tp_manager.update_list_widget()
+    m.iTC_goto_targetT = lambda target_T, update_ui=True: (ramps.append(target_T), False)[1]  # no stabilization thread
+    m.setup_pid_mode = lambda checked: True
+    for box in ('activeiTC', 'ScanT'):
+        getattr(ui, box).setChecked(True)
+    try:
+        m.runScan()
+        idle = wait_idle()
+    finally:
+        del m.iTC_goto_targetT, m.setup_pid_mode
+        m.mercuryiTC = None
+        m.tp_manager.temp_sequence = []
+        m.tp_manager.update_list_widget()
+        for box in ('activeiTC', 'ScanT'):
+            getattr(ui, box).setChecked(False)
+    fm = [t for d, t in calls if d == 'flipmount']
+    log = scanlog()
+    check('a Block that fails before a temperature change aborts the scan: no ramp, no data file, the end Block is sent',
+          idle and not ramps and not files() and fm == [2, 2] and FAKE_FM[0].pos == 2
+          and 'Scan aborted: AutoBlock could not block the beam before the change to 300.0 K' in log,
+          (ramps, [p.name for p in files()], fm, [l for l in log.splitlines() if 'abort' in l.lower()]))
+
+
+scenario('ramp block', ramp_block_fails)
+
+
+def record_block_fails():
+    """A Block that fails for Record: no Pass, the queue stops."""
+    setup('recordblock', block_fail_on=(1,))
+    FAKE_FM[0].pos = 1
+    m.powermeter = PowerMeter()
+    for box in ('activePowerMeter', 'pmRecord'):
+        getattr(ui, box).setChecked(True)
+    ui.pmSettle.setValue(ui.pmSettle.minimum())
+    ui.pmAvgNO.setValue(1)
+    try:
+        paths = [config('q_rec1.json', 10.0, 5.0, 45.0, 22.5, 'recA'), config('q_rec2.json', 10.0, 5.0, 90.0, 22.5, 'recB')]
+        idle = run_queue(paths)
+    finally:
+        for box in ('activePowerMeter', 'pmRecord'):
+            getattr(ui, box).setChecked(False)
+        m.powermeter = None
+    fm = [t for d, t in calls if d == 'flipmount']
+    log = scanlog()
+    check('a Block that fails for Record aborts the scan before Pass, the queue stops, the end Block is sent',
+          idle and not files() and fm == [2, 2] and FAKE_FM[0].pos == 2
+          and 'Pump power NOT recorded: the beam could not be blocked' in log
+          and 'Queue stopped at scan 1/2 (q_rec1.json): scan aborted (Record could not block the beam)' in log,
+          ([p.name for p in files()], fm, [l for l in log.splitlines() if 'Queue' in l or 'Pump' in l or 'abort' in l.lower()]))
+
+
+scenario('record block', record_block_fails)
+
+
+def unticked_rotary_scan():
+    """Independent rotaries: an unticked Rotary3 that keeps 2 states in its boxes adds no points."""
+    setup('unticked')
+    ui.rotary3Step.setValue(0.3)
+    ui.rotary3StepNO.setValue(2)
+    try:
+        m.runScan()
+        idle = wait_idle()
+        totals = dict(getattr(m, '_status_totals', {}))
+    finally:
+        ui.rotary3StepNO.setValue(1)
+    shape = None
+    if idle and len(files()) == 1:
+        with h5py.File(files()[0], 'r') as f:
+            shape = f['lockin1_X'].shape
+    check(f'Independent: an unticked Rotary3 with 2 states adds no points (data {shape}, {len(reads)} reads, '
+          f'Rotary2 {moves("rotary2")}, strip {totals})',
+          shape is not None and shape[4] == 2 and len(reads) == 2 * POINTS and len(moves('rotary2')) == 2
+          and 'pol' not in totals and totals.get('rotary2') == 2)
+
+
+scenario('unticked rotary', unticked_rotary_scan)
+
+
+def reading_boxes():
+    """During a scan the Lock-in reading boxes show the scan's readings, not a value from before it."""
+    setup('readings')
+    ui.realDisChart1Num.setText('stale1')
+    ui.realDisChart2Num.setText('stale2')
+    m.runScan()
+    idle = wait_idle()
+    shown = (ui.realDisChart1Num.text(), ui.realDisChart2Num.text())
+    check(f'the reading boxes during a scan: Lock-in 1 shows its scan reading, the unused Lock-in 2 keeps its box {shown}',
+          idle and shown == ('1.0000e+00', 'stale2'))
+
+
+scenario('reading boxes', reading_boxes)
+
+
+def stop_during_ramp_block():
+    """Stop pressed while the mount moves to Block before a temperature change: no ramp follows."""
+    class StopOnBlock(FlipMount):
+        def move_to(self, target):
+            if target == 2 and self.blocks == 0:
+                m.stop_flag = True  # what Stop sets, pressed while the mount moves
+            super().move_to(target)
+
+    setup('rampstop')
+    m.flipmount = FAKE_FM[0] = StopOnBlock()
+    ramps = []
+    m.mercuryiTC = object()
+    m.tp_manager.temp_sequence = [300.0]
+    m.tp_manager.update_list_widget()
+    m.iTC_goto_targetT = lambda target_T, update_ui=True: (ramps.append(target_T), False)[1]
+    m.setup_pid_mode = lambda checked: True
+    for box in ('activeiTC', 'ScanT'):
+        getattr(ui, box).setChecked(True)
+    try:
+        m.runScan()
+        idle = wait_idle()
+    finally:
+        del m.iTC_goto_targetT, m.setup_pid_mode
+        m.mercuryiTC = None
+        m.tp_manager.temp_sequence = []
+        m.tp_manager.update_list_widget()
+        for box in ('activeiTC', 'ScanT'):
+            getattr(ui, box).setChecked(False)
+    check('Stop pressed during the Block before a temperature change: no ramp, no data file, the scan stops blocked',
+          idle and not ramps and not files() and 'Scan stopped by user' in scanlog() and FAKE_FM[0].pos == 2,
+          (ramps, [p.name for p in files()]))
+
+
+scenario('ramp stop', stop_during_ramp_block)
+
+
+def reading_boxes_both():
+    """Both lock-ins used, Lock-in 1's last read fails: nan and Lock-in 2's reading; outside a scan the slot leaves them."""
+    setup('readings2', read_fail_on=(2 * POINTS,))
+    ui.activeLockin2.setChecked(True)
+    m.lockin2 = Lockin()
+    try:
+        m.runScan()
+        idle = wait_idle()
+        shown = (ui.realDisChart1Num.text(), ui.realDisChart2Num.text())
+        m.update_lockin_charts({'l1x': 5.0, 'l2x': 6.0})  # not from a scan: the boxes stay Realtime's
+        after = (ui.realDisChart1Num.text(), ui.realDisChart2Num.text())
+    finally:
+        ui.activeLockin2.setChecked(False)
+        m.lockin2 = None
+    check(f'the reading boxes: a failed last read shows nan, Lock-in 2 its reading {shown}; outside a scan the slot '
+          f'leaves them {after}', idle and shown == ('nan', '1.0000e+00') and after == shown)
+
+
+scenario('reading boxes 2', reading_boxes_both)
+
 
 passed = sum(results)
 report(f"RESULT {Path(__file__).name} on {SRC.name}: {passed}/{len(results)} passed")

@@ -1253,3 +1253,204 @@ This document records the overall development and debugging history for the THz 
     - It measured the text fit at the three sizes (nothing clipped; tightest the lock-in readout -8.8888e-05, 69 of 71 px at the minimum size) and dimming costs of about 1 ms per toggle.
     - It notes that #A0A0A0 on the window background is about 2.3:1 contrast: legible but faint.
   - Not checked: real instruments; opening and saving the .ui in Designer.
+
+### ThorlabsStage v1.5 - Queue Conf., negative rotary steps, beam history in the ScanLog, Ref. Block, Scan Queue box, Block/Pass button without the beam LED, status bar strip, read-only save boxes, set-once settings on Inst. Config., inactive instruments greyed (from PIStage v2.4 - v2.7)
+- Date: 2026-12-25
+- Main change: new version `THz_emission_system_ThorlabsStage_v1.5.py` / `.ui`, copied from v1.4 (window title "THz Emission Measurement System (Thorlabs Stage1) v1.5", recipe application version "ThorlabsStage 1.5"; QSettings org `THz_emission_system_ThorlabsStage` and data folder as in v1.4). At the user's request ("copy each system as the latest version and make today's changes up to v2.7 there, adapted to each system"), it gets the PIStage v2.4 - v2.7 changes of 2026-12-24/25. The behaviour, the reasons and the reviews are in those entries (and in the in-place v2.4 entry); this entry says what was done here and where it differs.
+- Details:
+  - How:
+    - The PIStage v2.3 -> v2.7 change was merged into the v1.4 copy with `git merge-file` (base PIStage v2.3, other PIStage v2.7), for the .py and the .ui.
+    - ThorlabsStage v1.4 differs from PIStage v2.3 only in Stage1 (a Kinesis stage: `move_to()` returns nothing, so the position is read back with `position()`), its serial box, ranges and label, the Rotary1 default serial, the settings org and the version strings. No v2.4 - v2.7 hunk touches those lines, so the merge had conflicts only at the three version strings, resolved to v1.5's.
+    - A difflib comparison of v1.4 -> v1.5 with PIStage v2.3 -> v2.7, version strings normalised, gives the same 428 added and 43 removed lines in the .py and the same 315 / 169 in the .ui. `git diff --stat` gives the reference's numbers too (.py +428 -43, .ui +312 -166).
+    - One comment adapted afterwards: old recipes are those "saved before v1.5 (PIStage v2.5)".
+  - Each item checked against v1.4's own code:
+    - Queue Conf. (natural sort, every file validated, readiness of every file's instruments, AutoBlock and Pass channel agreement, the 1.1 s gap with the controls kept as during a scan and held while a modal dialog is open, the stop rules including NaN points, one save folder per queue, the ScanLog lines, the queue-stop mail between scans): ported unchanged. `validate_scan_config`, `apply_scan_config`, `check_instruments_ready`, the ScanLog code and the Notify code are the same in v1.4 as in PIStage v2.3 (the Notify code came from ThorlabsStage v1.4).
+    - Negative rotary steps (-99.99 .. 99.99, 3 decimals, boxes 52 px): ported. The planner (`ScanDataCore.build_step_array`, `ScanPlanner`, shared) and v1.4's travel check in `_execute_scan_logic` (`resolve_target()` for the rotaries, `travel_limits()` otherwise) are the same code as in PIStage: full turns wrap, other travels refuse targets outside. The new test runs a -22.5 deg step through the real worker (135 -> 112.5 deg on the full-turn plate).
+    - Flip mount moves of a scan as dated ScanLog lines; a failed Block at the end stops the queue, and the result says "beam NOT blocked": ported unchanged.
+    - Ref. Block, the order window, the Scan Queue box (ScanLog : queue = 2 : 1) and the Block/Pass button without `FM_Indicate` (pressed, orange = Pass; "Block / Pass" when unknown): ported unchanged. `fmRefBlock` is written only when on, so v1.4 loads v1.5 recipes with Ref. Block off and refuses those with it on, as PIStage v2.4 does; it also refuses v1.5 recipes with a negative rotary step (its step boxes start at 0; corrected after the review, see the next entry). v1.4 recipes load in v1.5 with Ref. Block off.
+    - The status bar strip: ported unchanged. Its totals follow this system's planner rule, which is PIStage's: Stage1 and Stage2 are planned with the same `build_step_array` (step-0 segments skipped, the NOs add up, none left = 1 point). Several rotaries stepping together show `Pol k/N`.
+    - Save Name and the save path as read-only readouts as high as `ext_info`, with the square "...": ported unchanged (26 px with PySide6 6.11).
+    - `fmPassCh`, `pmSettle` and `pmAvgNO` on Inst. Config. > PM config with their labels, the Record boxes full width (278 px at the opening size), the message when a recipe changes the Pass channel: ported unchanged.
+    - Dimming: the style rule `*[inactive="true"] { color: #A0A0A0; }` as in PIStage v2.7. `DIM_GROUPS` needs no change: this .ui has the same 11 'active' boxes and instrument boxes under the same object names (Lockin 1 / 2, Stage1 / 2, Rot1 / 2 / 3, Flip Mount, Power Meter = `groupBox_4`, Mercury iTC = `groupBox`, Temperature Scan = `groupBox_2` following ScanT). It is updated at start-up, on every toggle and after `apply_scan_config`.
+    - Not ported: the iTC settings move (withdrawn in PIStage v2.7 at the user's request; the Mercury iTC box is as in v1.4), and the Rotary1 default serial 27255354 (an in-place PIStage v2.3 change for PIStage's hardware; v1.5 keeps 27004364).
+  - Stage1 is not touched: every new hook is in the flip mount, data file, queue, status bar and dimming code. The Stage1 move with its read-back is as in v1.4.
+  - Deviations from PIStage v2.7: the version strings and the recipe version; the settings org; the old-recipe comment; the Rotary1 default serial; Stage1 as in v1.4. Everything else is line for line PIStage v2.7.
+  - Window (native platform, window off screen, PySide6 6.11):
+    - opening size 1661 x 994 (unchanged); minimum size 1509 x 994 (v1.4: 1551 x 994), as PIStage v2.7.
+    - All named widgets have PIStage v2.7's geometry at the opening size, the minimum size and 1920 x 1032, apart from two older ThorlabsStage differences: the Stage1 jog row sits 1 px further left (Stage1 ranges), and the Instrument Connections column is 4 px wider ("Stage1 (Thorlabs)").
+    - Text fit of every visible label, button and check box, and of long values in the step boxes (-99.990), the Record boxes (600, 1000) and the Stage1 boxes (219.999, -219.999), at the three sizes on both tabs: 438 checks, nothing clipped (PIStage v2.7 the same). In v1.4, 600 and 1000 did not fit the 28 px Record boxes.
+    - In v1.4 the minimum width also follows the Block/Pass text: 1551 px with "Block / Pass", 1514 with "Blocked", 1547 with "Pass". In v1.5 it stays 1509 px with each, because the Flip Mount row has room since the Pass channel left it.
+  - Found, NOT changed:
+    1. The "Found, NOT changed" items of PIStage v2.4 - v2.7 apply here as well: coupled rotaries need equal state counts (filter + plate sets run with Rot. couple unticked); a failed positioning move before the first point is ignored; Manu. Cali. clamps Rotary2 targets outside the table; the "Notification mail sent" note can land in the next queued scan's block; X between queued scans ends the queue without a line or mail; the queue-stop mail on Exit can be cut off; a failed Block before a temperature ramp only warns; the FM_connect LED stays lit when the position read fails right after connecting; the Curr.NO boxes of Rot1 / Rot3 with several independent rotaries; `setup_dataFile_Name` sets the Save Name box from the scan thread; no overall, repeat or temperature progress in the strip; `Beam ?` without a flip mount; every box grey right after start-up; #A0A0A0 at about 2.3:1 contrast.
+    2. The Block/Pass button now passes on press in PIStage v2.5 - v2.7 and in ThorlabsStage v1.5 (PIStage v2.5's item 1 no longer applies here). OPTP Imaging is not part of this round and still blocks on press.
+    3. The Stage1 peak tracking in `_execute_scan_logic` runs only in a scan mode `1D_THz`, which THz Emission does not have (THz_Scan, 2D_THz, THz_pol), so it never runs, as in v1.4 and PIStage. A Ref. Block scan therefore cannot move iPos1 through it.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent; the existing tests ran with `SYS_COM_MAIL_DIR` pointed at an empty folder, so no account file was read):
+  - New `OPTP_System/tests/test_thz_thorlabs_queue.py`: 98/98 on v1.5 (three runs), 5/56 on v1.4.
+    - It is `test_thz_queue.py` adapted to this system: Stage1 is a fake Kinesis stage (`move_to()` returns nothing, `position()` reads back, travel 0 .. 220 mm); the window checks use this system's sizes (opening 1661 x 994, minimum width at start-up below v1.4's 1551 px, minimum not above 1551 x 994); an old recipe says "ThorlabsStage 1.4"; one new check that the settings org and the recipe version are this system's own.
+    - The stop scenario waits until the strip shows "Beam PASS" before it reads the strip. In `test_thz_queue.py` the Pass is recorded by the fake before its signal reaches the strip, and with three test processes running the strip still said "Beam BLOCKED" in 2 of 65 runs.
+    - On v1.4 the static checks fail (negative steps refused, 48 px boxes), and every scenario stops at the missing Queue Conf. button, Ref. Block, strip or dimming.
+    - On PIStage v2.7 it gives 67/98: PIStage's `round(self.stage1.move_to(...), 3)` fails with a Kinesis stage at every point, so every scan has NaN points; and the settings org differs. The reference `test_thz_queue.py` with the path of v1.5: 97/97.
+  - Line-removal variants of v1.5, 65 in all (the source string changed before exec, two on a copy of the .ui), each failing its own checks:
+    - Queue Conf.: natural sort 91/98, readiness of every file 96/98, readiness read from the file 96/98, AutoBlock agreement 94/98, Pass channel agreement 95/98, 1.1 s gap 97/98, controls kept between scans 97/98, next scan held while a dialog is open 97/98, second queue refused 96/98;
+    - stop rules: NaN points 96/98, the stop at a scan's end 93/98, a scan error 96/98, Stop 95/98, Exit 97/98, a scan that cannot start 89/98, "after" for a stop between scans 96/98, the controls back after it 74/98, its mail 96/98;
+    - folder, ScanLog and files: one save folder 97/98, the line per queued scan 96/98, the end-of-queue line 97/98, the data file list 96/98; negative steps (the .ui minimum removed) 90/98;
+    - beam history: the line of a confirmed move 97/98, of a move that does not arrive 97/98, the flag of a failed end Block 97/98, the queue stop on it 97/98, "beam NOT blocked" 97/98;
+    - Ref. Block: at the Pass point 94/98, `beam_blocked` 95/98, old recipes 32/56 (v1.5's own exports with Ref. Block off then no longer load either, so most scenarios cannot start), field left out 97/98, queue refusal 96/98, Run handler 94/98, Run refusal 97/98, Run confirmation 95/98, no question before a refusal 97/98, ScanLog header 97/98;
+    - order window and Scan Queue box: chosen order 97/98, Up / Down 96/98, box filled 93/98, running mark 97/98; Block/Pass button: pressed = Pass (move) 97/98 and (display) 97/98, unknown after a failed read 97/98, unknown between positions 97/98;
+    - strip and save boxes: point numbers 96/98, totals 96/98, points reset per scan 97/98, one-second timer 97/98, beam state 92/98, last scan time 97/98, refresh with the queue marks 97/98, refresh at start-up 97/98, timer stop 97/98, pol number from the scan 97/98, Pol instead of rotary numbers 97/98, save boxes as high as the line edit 97/98;
+    - Inst. Config. and dimming: dimming after a configuration 97/98, on a box change 96/98, at start-up 97/98, re-polish 97/98, the style rule (removed from a copy of the .ui) 97/98, the Pass channel message 97/98, Temperature Scan following ScanT 97/98.
+    - They ran three at a time while other test processes ran. A first round, before the stop scenario waited for the strip, gave the same counts except for: the two variants hit by the race above (one more failure each); the beam-state variant (96/98; with the wait, the strip never shows the beam, so Stop comes only after the queue has ended: 4 more failures); and one variant that had to be rewritten with `pass` to stay valid Python.
+  - With the path of v1.5 (v1.4 in parentheses):
+    - `test_thz_thorlabs_stage1` 18/18 (18/18), `test_thz_v13_layout` 25/25 (25/25), `test_thz_main_live_process` 18/18 (18/18), `test_thz_lockin_leds` 19/19 (19/19);
+    - `test_thz_v19_point_io` 44/44 (44/44), `test_rotary_coupling thz` 20/20 (20/20), `test_realtime_reader thz` 27/27 (27/27), `test_v43_live_process_file` 10/10 (10/10);
+    - `test_thz_notify` 29/29 twice when run alone. In the batch it gave 28/29 on v1.5 and on v1.4 alike: its clipboard check read an empty clipboard while other test processes ran, a known effect.
+  - Python compile passes; CRLF kept; the .ui parses as XML, loads in QUiLoader and has every `self.ui` name the .py uses; `git diff --check` is clean; no `currentIndex` or geometry change in the .ui.
+  - Not checked: real instruments (a queue with the Kinesis Stage1 and the real flip mount); opening and saving the .ui in Designer; a second Qt version (the PATH python also has PySide6 6.11); `test_v43_itc_ethernet` (it has a live part that talks to the Mercury iTC when it answers). No independent review of this port: its change set is line for line PIStage v2.7's, which fresh agents reviewed for each PIStage version.
+
+### ThorlabsStage v1.5 - review fixes (in place)
+- Date: 2026-12-25
+- Main change: a read-only Codex review of the port found defects in the code that v1.5 shares with PIStage v2.4 - v2.7. Four were fixed in v1.5 in place (the version strings did not change); PIStage v2.8 has the same fixes.
+- Details:
+  - F1, beam state after a failed flip mount move: before, the Block/Pass button and the strip kept the last confirmed state, e.g. BLOCKED after a Pass that failed. Now `set_flipmount_blocked` calls a nested `unknown()` after a move that raises or does not arrive: it clears `_fm_blocked_since` (Record then waits its full settle time) and emits `fm_block_led(None)` from the scan, or calls `show_flipmount_state(None)` without a thread. `ScanThread.fm_block_led` is `Signal(object)`: a `Signal(bool)` turns None into False, which shows "Beam PASS".
+  - F2, no overwritten data file: when `<name>.h5` exists, `_2`, `_3` ... is added before `.h5`, before the ScanLog "Data file" line. A queue keeps its folder after midnight, where a time of day can come again.
+  - F3, polarization total of the strip: `scan_status_totals` now follows the planner (`build_pol_states`). Independent mode multiplies the states of every rotary, ticked or not (an unticked rotary does not move, but its states still repeat the points); coupled mode uses the ticked rotaries; with a calibration table, Rotary2's states set the count. "Pol k/N" is shown when several ticked rotaries step, or when an unticked one adds states. Before, an unticked Rotary3 with 2 states showed "Rot2 k/2" for a scan of 4 polarization states, and a calibration table with Rot1 at 3 steps showed "Pol k/3" for 2 states.
+  - F7, Queue Conf. tooltip: one scan per file (with temperature points, one data file per point); the order window lists the files in file-name order and takes a drag or Up / Down.
+  - Found by the review, NOT changed:
+    1. A queue whose files all have AutoBlock off can leave the beam passing: by design, the user runs such sets with a manual beam.
+    2. A failed Record Block does not stop the queue, like the Block before a temperature ramp: a decision for the user.
+    3. A Mercury iTC without a temperature UID passes the readiness check (older than v1.5).
+    4. The next-scan timer is not cancelled when a queue stops: harmless now, because `start_next_queued_scan` checks the queue and the scan state, and F2 prevents same-name files.
+    5. The NaN count counts each failed point once per active lock-in.
+    6. v1.4 refuses v1.5 recipes with a negative rotary step (its step boxes start at 0); the compatibility sentence of the entry above is corrected.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - `test_thz_thorlabs_queue.py`: 109/109 on v1.5 (two runs), 5/61 on v1.4. On the v1.5 code before the fixes (rebuilt from the merge and run as a source-string variant, with the old .ui): 102/109; exactly the seven checks of the fixes fail.
+  - New checks:
+    - section 8 of `test_thz_queue.py`, split into four scenarios so that one failure does not skip the others: a read error shows unknown; the scan's signal carries None; an existing file name gives `name_2.h5` and the old file is kept; an unticked Rotary3 with 2 states doubles the total; coupled mode counts only the ticked rotaries; the tooltip. The coupled check is a guard: the old code already handled coupled mode, so it passes before the fix too.
+    - three real scans compare the strip's total with the polarization axis of the data file: independent with an unticked Rot3 (4 and 4), a calibration table (2 and 2), coupled (2 and 2). Before the fix: 4 and 2, 2 and 3.
+    - a real failed Pass: the beam states given to the button are False, True, None, True, so unknown arrives through the scan's signal.
+    - the two test gaps the review found: the complete queue now checks the Stage1 targets of every recipe at the Kinesis fake (positioning, then 5 points of 1 um per plate angle), not only iPos1 in the data file; the third recipe starts at 14 mm, so a stale start position cannot pass. After a failed Pass and after a failed Ref. Block the fake's command history must show the end-of-scan Block (1,2 | 1,2 and 1,2 | 2,2); the final position could not show it, because the fake starts blocked.
+    - the same-name check also requires names without `_2`: with F2 a suffix keeps two files apart even without the 1.1 s gap, and the gap's variant would no longer fail.
+  - Variants, each failing its own checks: the code before the fixes 102/109; no `unknown()` after a move that raises 108/109, after a move that does not arrive 108/109; `Signal(bool)` 107/109; file overwritten 108/109; old strip totals 107/109; old tooltip (a copy of the .ui) 108/109; Stage1 targets 0.5 um off with the data file's iPos1 unchanged 108/109; Stage1 positioning to a fixed 10 mm 108/109; no end-of-scan Block after an abort 106/109, while the final-position checks still pass; the 1.1 s gap removed 108/109 (files `..._same.h5` and `..._same_2.h5`). The variant counts of the entry above were measured before these fixes.
+  - `test_thz_queue.py` (PIStage's test, default now v2.8) with the path of v1.5: 104/104.
+  - Not checked: real instruments (the real flip mount failing to arrive; a real file name collision after midnight); opening and saving the .ui in Designer.
+
+### ThorlabsStage v1.5 - second review fixes (in place)
+- Date: 2026-12-25
+- Main change: two more fixes from the Codex review of PIStage v2.8, whose v2.4-v2.7 code ThorlabsStage v1.5 shares (R1, R5 in the PIStage v2.8 entry below): the data file is created exclusively, and the beam state and Record's settle time are reset whenever the flip mount is lost.
+- Details: as R1 and R5 of PIStage v2.8.
+- Verification (opto_test; native platform, window off screen; no hardware; temporary settings and data; no mail): `test_thz_thorlabs_queue.py` 109/109 on v1.5, `test_thz_queue.py` with the path of v1.5 104/104.
+
+### PIStage v2.8 - review fixes; darker inactive grey; Flip Mount / Power Meter rows
+- Date: 2026-12-25
+- Main change:
+  - Fixes from two read-only Codex reviews:
+    - the review of the ThorlabsStage v1.5 port, whose v2.4-v2.7 code is PIStage's (F1, F2, F3, F7);
+    - the review of v2.8 itself (R1, R5).
+    - The user allowed reviews by Codex only.
+  - The inactive grey is darker: #808080 instead of #A0A0A0 (user request). The contrast against the window background is about 3.6:1 instead of 2.3:1.
+  - The Flip Mount and Power Meter rows no longer leave an empty patch at wide windows.
+  - The user found the left half of the Scan tab (the instrument boxes) crowded. Two layout variants of it were made beside the v2.8 `.ui` for review in Qt Designer: A, compact tables; B, Setup | Live tabs. A command-line letter ran them. The user kept the original layout, so the variants were removed again before any commit (see "review follow-ups" below).
+- Details:
+  - **F1, beam state after a failed move.** A failed flip mount move now shows the beam state as unknown on the Block/Pass button and on the status strip. This covers an exception, a position that is not the target, a failed read and no mount at all. Before, the last confirmed state stayed, so the strip could read "Beam BLOCKED" while the mount might pass. Record's settle time restarts. `fm_block_led` is now `Signal(object)`, with None = unknown; a `Signal(bool)` turns None into False.
+  - **F2 / R1, no overwritten data file.** A data file never overwrites an existing one: it is created with h5py mode `'x'`, and if the name exists, `_2`, `_3` ... are added. Its name is printed and logged after it was created. Since v2.4 a queue keeps its folder after midnight, where the time of day in the name can repeat a file from that day's morning; `h5py.File(..., 'w')` truncated such a file.
+  - **F3, polarization total.** The status strip's polarization total follows `ScanPlanner.build_pol_states`:
+    - coupled mode uses the ticked rotaries;
+    - a calibration table uses Rotary2;
+    - independent mode multiplied the states of every rotary, ticked or not. Since the follow-ups below, an unticked rotary adds no states, in the scan and on the strip.
+    - "Pol k/N" is also shown when the rotaries' states combine. v2.6 showed "Rot2 k/2" during an 8-state scan.
+  - **F7, Queue Conf. tooltip.** One scan per configuration, with one data file per temperature point; the order window, not only the file names, sets the order.
+  - **R5, mount lost.** The beam state and Record's settle timestamp are also reset when the mount is closed or a connect fails. A failed connect also turns its LED off; it stayed lit when the read after a good connect failed (item 2 of "Found, NOT changed" in the v2.5 entry).
+  - **Flip Mount / Power Meter rows.** The check box and LED columns no longer stretch (column stretch 0,0,1,1,1 and 0,0,1,1,1,0). The Zero / Record / Realtime buttons keep their old widths as minimum widths and share the extra width: no maximum width, and their size hint is ignored, so the row's preferred width does not change. At 1920 x 1032 the Power Meter row had a gap of about 97 px between the check box and the LED (found by the MO port).
+  - **Found by the reviews, NOT changed in this entry** (for the user). Items 2 and 6, and the Reading boxes of item 8, were fixed later by the follow-ups below.
+    1. A queue whose files all have AutoBlock off can stop with the beam passing. This is by design: such sets run with a beam set by hand.
+    2. A failed Block for Record does not stop a queue, like the Block before a temperature ramp.
+    3. A Mercury iTC without a temperature UID passes the readiness check, and the worker then skips the stabilization (older than v2.4).
+    4. The 1.1 s timer of a stopped queue is not cancelled. This is harmless: the next start checks the queue and the scan state, and F2 keeps names apart.
+    5. The NaN count counts a failed point once per active lock-in.
+    6. In independent mode, an unticked rotary that keeps several states repeats every point that many times, because the planner multiplies all rotaries. F3 only shows it.
+    7. The v2.5 entry says PIStage v2.4 and Thorlabs Stage1 v1.4 load recipes with Ref. Block off. Thorlabs Stage1 v1.4 refuses negative rotary steps.
+    8. During a scan the lock-in Reading boxes keep their last Realtime value, and each rotary's Curr.NO uses `pol_idx % len`. Both are older than v2.8.
+    9. `stage1CurrStep` / `stage2CurrStep` cannot show a negative step (minimum 0, older than v2.8).
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent), before the follow-ups:
+  - `test_thz_queue.py` now defaults to v2.8: 104/104 on v2.8, 98/103 (exactly the five fix checks fail; the unknown state after a failed end Block is checked from v2.8 on) on v2.7.
+    - New section 8: a failed move (read error) shows unknown; the scan's signal carries None; an existing file name gives `_2` with the old file kept; the polarization total with an unticked Rotary3; coupled mode counts the ticked rotaries; the tooltip.
+    - The failed-end-Block scenario also checks the unknown state.
+    - The stop scenario waits until the strip shows the Pass. This removes a race that the ThorlabsStage and MO ports found under load (2 of 65 and 11 of 67 runs).
+  - With the path of v2.8: `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27, `test_v43_live_process_file` all checks passed.
+  - `test_thz_notify.py` gives 28/29 on v2.8 and on v2.7 alike: only the clipboard check fails, because the session was locked and unattended.
+  - The own layout (the rows, the grey) was also measured by the layout test of the variants: no clipped text and no widget overlapping a neighbour at three sizes.
+  - Python compile passes; CRLF kept; the .ui parses as XML, loads in QUiLoader and compiles with `uic`.
+  - Codex reviews (read-only, single engine by the user's order): the ThorlabsStage v1.5 port (12 findings) and v2.8 itself (10 findings). The fixes and the items not changed are listed above.
+- Not checked: real instruments; a second Qt version.
+
+### ThorlabsStage v1.6 - review follow-ups, darker inactive grey, Flip Mount / Power Meter rows (as PIStage v2.8)
+- Date: 2026-12-25
+- Main change: created from v1.5 (the port with its review fixes). It adds what PIStage v2.8 has beyond those fixes:
+  - the review follow-ups of the last entry below;
+  - the inactive grey #808080;
+  - the Flip Mount / Power Meter rows without an empty patch.
+  The A/B layout variants made for review were removed again (the user keeps the original layout).
+- Details: the `.py` differs from v1.5 in the follow-ups and the version strings only; the `.ui` in the title, the grey and the two rows (10 lines).
+- Verification: see the last entry below.
+
+### PIStage v2.8, ThorlabsStage v1.5 / v1.6 - fixes from the OPTP and MO reviews (in place)
+- Date: 2026-12-25
+- Main change: the read-only Codex reviews of OPTP v4.9 and MO v3.5 found two more defects in code these versions share; fixed in place.
+- Details:
+  - The data file creation (R1 above) retried after any `OSError` whose path existed. A file that HDF5 created but could not initialize (a full disk, for example) would then be retried with `_2`, `_3` ... without end, and the scan would never reach its end Block. Now only `FileExistsError` (what h5py 3.16 raises for mode 'x' on an existing file, errno 17) is retried, at most 999 times; any other error ends the scan as before, so the end Block runs.
+  - A queue that stops before its first scan ran (the file cannot be applied, or an instrument is lost between the checks and the start) left the beam as the alignment left it, because only a scan worker blocks at its end. With AutoBlock on, `block_if_queue_never_ran()` now blocks it there, confirmed by reading back. The queue's stop line (ScanLog, and the queue-stop mail) ends with "; the beam was blocked" or "; the beam could NOT be blocked". After a scan of the queue has run, its end Block has already done this.
+  - The `queue_scan_configs` docstring: one scan per configuration, one data file per temperature point.
+- Verification (as above): `test_thz_queue.py` 105/105 on v2.8, on ThorlabsStage v1.5 and on v1.6; 98/104 on v2.7, where the six review-fix checks fail. The new check: a queue whose first scan cannot start, with the fake mount passing at the start, ends with the mount blocked and the stop line saying so. `test_thz_thorlabs_queue.py` 109/109 on v1.5.
+
+### PIStage v2.8 (in place), ThorlabsStage v1.6 - review follow-ups: a failed Block aborts the scan, an unticked rotary adds no points, the Lock-in readings during a scan; layout variants removed
+- Date: 2026-12-25
+- Main change: the user reviewed the layout variants and kept the original layout ("the layout suggestions are all mediocre"). The remaining review findings were to be fixed as suggested: items 2, 6 and the Reading boxes of item 8 in the v2.8 entry.
+  1. **A failed Block aborts the scan.** With AutoBlock on:
+     - The Block before a temperature change only printed a warning, and the ramp and the waits went on with the sample possibly exposed. The next cryostat test (TEST 3) needs the beam blocked through every ramp and wait.
+     - A Block that failed for Record left the pump power unrecorded, and the scan went on to the Pass.
+     - Both now abort the scan. The end Block still runs, and a queue stops.
+  2. **Independent rotaries: an unticked rotary adds no points.** It keeps its start angle. Before, the states left in its step boxes multiplied the polarization states, so every point was measured that many times at the same angle.
+  3. **Lock-in readings during a scan.** The Lock-in reading boxes show the scan's readings. Before, they kept a value from before the scan.
+  - Also: the layout variants, their switch and their dimming were removed from v2.8 and ThorlabsStage v1.6.
+- Details:
+  - The aborts work like the other beam failures. `_scan_abort_reason` is set and the temperature loop ends; `auto_block_after_scan` still blocks at the end, and a Block that fails there too is reported as before. A queue stops with "scan aborted (AutoBlock could not block the beam before the change to 300.0 K)" or "scan aborted (Record could not block the beam)". The scan's ScanLog block ends with "Scan aborted: ..." and the same reason, which is also the result in its mail. No data file is written for that temperature point. `record_pump_power` sets the reason itself, its docstring says so, and the worker leaves the loop after it. A power meter that cannot be read still does not stop the scan.
+  - The unticked rotary:
+    - The scan's `build_pol_states` call gets NO = 0 for an unticked rotary; the planner then uses its start angle once.
+    - `func_cores/scan_func_core.py` is shared with older versions and other systems, and was not changed.
+    - Coupled mode and the calibration table already ignored unticked rotaries: no change there.
+    - `scan_status_totals` multiplies only the ticked rotaries, so the strip still equals the planner.
+    - A scan with such a rotary now writes the N_pol of the ticked rotaries (2 instead of 4 in the test). The travel check covers ticked rotaries only, as before, and an unticked rotary never moves.
+  - The reading boxes: `update_lockin_charts` runs in the GUI thread on the scan's existing `lockin_update` signal. While a scan runs (`_scanning`), it now also writes Lock-in 1 / 2 X into `realDisChart1Num` / `realDisChart2Num`, the Realtime readouts; a failed read shows `nan`. A lock-in whose 'active' box is unticked keeps its box. Outside a scan the boxes stay Realtime's: `test_thz_v19_point_io` calls the slot outside a scan and expects that. There are no extra instrument reads, and Realtime stays off after the scan as before.
+  - From the Codex review of these follow-ups: a Stop pressed while the mount moves to Block before a temperature change now ends the scan before the ramp (`_check_scan_stop` right after that Block). Before, the confirmed Block went on to the ramp and a new stabilization thread, which a Stop pressed earlier did not reach (an older race in this path).
+  - This reverses an older choice: OPTP v3.x recorded "AutoBlock block failure still warns and continues, as requested" for the Block before a temperature change. The user's answer for TEST 3 now asks for the abort.
+  - Ref. Block and peak tracking: no change here. THz Emission's scan-mode list (`_init_scanMode_combobox`) has no 1D_THz, so its Stage1 peak tracking never runs. OPTP v5.0 and MO v3.6 change their peak searches under Ref. Block; see their dev logs.
+  - The variants removed:
+    - `UI_FILE` and the command-line switch (with R7, its check), and the `dimWith` dimming. `update_inactive_dimming` is as in v2.7.
+    - The files `..._v2.8_A.ui`, `_B.ui`, `ThorlabsStage_v1.6_A.ui`, `_B.ui` and `OPTP_System/tests/test_layout_variants.py`, all made the same night and never committed.
+    - The own `.ui` keeps the darker grey and the two rows.
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - `test_thz_queue.py` 111/111 on v2.8 and `test_thz_thorlabs_queue.py` 115/115 on v1.6 (now its default).
+  - New section 9 in both, 6 checks:
+    - a temperature Run whose Block before the change does not arrive: no ramp, no data file, flip mount 2, 2 (the end Block sent), "Scan aborted: ..." in the ScanLog;
+    - a queue of two Record recipes whose Record Block does not arrive: no file, the queue stops at 1/2 with the reason, flip mount 2, 2;
+    - an unticked Rotary3 with 2 states: the data file has 2 polarization states, 10 reads, Rotary2 moves twice, the strip shows Rot2 k/2;
+    - the reading boxes after a scan: Lock-in 1 '1.0000e+00', the unused Lock-in 2 keeps its text;
+    - Stop pressed while the mount moves to Block before a temperature change: no ramp, no file, "Scan stopped by user";
+    - both lock-ins used and Lock-in 1's last read failing: 'nan' and '1.0000e+00'; the slot called outside a scan leaves both boxes.
+  - Changed: the section-8 strip check expects Rot2 k/2 for an unticked Rotary3 with 2 states, not Pol k/4. The Thorlabs test's real-scan comparison now expects (2, 2), not (4, 4).
+  - Each fix, reverted on its own in memory (nothing written), fails its own checks on both programs:
+    - the abort before a temperature change: the ramp runs and a file is written, flip mount 2, 1, 2;
+    - Record's abort: both scans run, 2 files; without only its `break`: 1 file;
+    - the planner call: 4 polarization states, 20 reads;
+    - the strip: Pol k/4;
+    - the reading boxes: 'stale1';
+    - the Stop check after the Block: the ramp starts;
+    - the `_scanning` condition: the slot outside a scan overwrites the boxes.
+  - With the path of v2.8 and of v1.6: `test_thz_notify` 29/29, `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27, `test_v43_live_process_file` all checks passed, on both programs. Before the `_scanning` condition `test_thz_v19_point_io` gave 43/44 (its Clear Display check). Notify's clipboard check fails when two notify tests run at the same time; run alone, 29/29.
+  - Python compile passes; CRLF kept.
+  - Codex review of the follow-ups in all four systems (read-only, single engine by the user's order), 8 findings:
+    - fixed: the Stop check after the Block before a temperature change (above); OPTP's and MO's own fixes are in their dev logs;
+    - NOT changed (for the user):
+      1. An unticked rotary's repeat box (Rot1 / Rot2 Rep.) still multiplies the polarization repeats. An unticked stage's repeat box does the same for its sweeps, and may be used on purpose; the follow-up concerned the step boxes.
+      2. A data file saves every rotary's step array, but neither the active rotaries nor the rotation mode. The file alone does not say which rotary moved. It never did: coupled mode and the calibration table differ from the step arrays too. The ScanLog header lists the active rotaries and the mode.
+- Not checked: real instruments (a flip mount that fails to block in the lab); opening and saving the `.ui` in Designer.
