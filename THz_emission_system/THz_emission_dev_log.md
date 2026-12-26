@@ -1454,3 +1454,108 @@ This document records the overall development and debugging history for the THz 
       1. An unticked rotary's repeat box (Rot1 / Rot2 Rep.) still multiplies the polarization repeats. An unticked stage's repeat box does the same for its sweeps, and may be used on purpose; the follow-up concerned the step boxes.
       2. A data file saves every rotary's step array, but neither the active rotaries nor the rotation mode. The file alone does not say which rotary moved. It never did: coupled mode and the calibration table differ from the step arrays too. The ScanLog header lists the active rotaries and the mode.
 - Not checked: real instruments (a flip mount that fails to block in the lab); opening and saving the `.ui` in Designer.
+
+### PIStage v2.9 - the queue waits for Run, Del. Queue, soak after pass, lock-in settings in recipes, phase arrows, Settings box
+- Date: 2026-12-26
+- Main change (six user requests, made while TEST 1 runs on v2.8, which is not changed):
+  1. Queue Conf. no longer starts the queue at once: it waits for Run.
+  2. Del. Queue in the Scan Queue box deletes a queue that was added by mistake.
+  3. Soak after pass (s) on Inst. Config. > PM config: with AutoBlock on, the scan waits this long after the beam pass, so the sample settles under the pump (heating, thermal expansion). Default 0 s.
+  4. The PM config / Notify tabs sit in a group box, like the other boxes of that tab.
+  5. Recipes carry the lock-in settings, for continuing and repeating measurements.
+  6. The Phase boxes have arrows of 1 deg that apply at once, as OPTP v5.0.
+- Details:
+  - **Queue waits for Run.** `queue_scan_configs` sets up the queue and lists it as "waiting for Run (queued hh:mm)". The status bar says to press Run or Del. Queue.
+    - `on_run_clicked` starts a waiting queue (`queue_waiting`, `start_scan_queue`): it validates all queued files and checks their instruments again (a calibration file or an instrument may have gone while it waited; it then warns and keeps waiting), the title then says "started" and the status bar "Scan queue of N scans started".
+    - Each queued file brings its own settings, so the Ref. Block confirmation of a manual Run is not asked for the queue (the order window marks Ref. Block files, as before).
+    - A second Queue Conf. while one waits is refused ("press Run ... or Del. Queue").
+  - **Del. Queue** (`deleteQueue`, `delete_scan_queue`) deletes a waiting queue or clears the list of a queue that has ended.
+    - It does nothing during a scan or between queued scans. The button is disabled then anyway, like the other buttons; Stop ends a running queue.
+    - Stop (and Exit) with a queue waiting only delete it. Before, `stop_scan_queue` would have written "Queue stopped after scan 0/N" and sent its mail.
+  - **Soak after pass** (`beamSoak`, 0-3600 s, `wait_beam_soak`): right after AutoBlock's confirmed Pass, before the data file and the first point. This is once per scan, or per temperature point of a temperature scan, where AutoBlock passes.
+    - Not for a Ref. Block scan (beam blocked); no wait with AutoBlock off (the beam is not switched).
+    - The wait runs in steps of 5 s with the stop check of `_sleep_unless_stopped`. Stop ends it within 0.5 s; the scan then ends without a data file and blocks the beam as for any stop.
+    - ScanLog lines: "Beam soak: waiting N s after the beam pass", "Beam soak complete" or "Beam soak interrupted by stop request (n s left)". The header line "AutoBlock : on (...), soak N s after pass" appears when N > 0.
+    - The soak is a recipe field written only when not 0. Recipes without it (v2.8 and earlier, the 2026-12-26 TEST 1 set) load with 0 s, and v2.8 still loads v2.9 recipes saved with 0 s. A recipe with a soak > 0 is refused by v2.8 (unknown field). This follows the Ref. Block field of v2.5.
+  - **Lock-in settings in recipes**: sensitivity, time constant and phase of each connected lock-in (`collect_lockin_settings`).
+    - They are exported as the boxes show them; the GUI reads them from the instrument at connection. The phase is the instrument's last confirmed phase, not an edit that was not applied.
+    - They go in a top-level `lockin_settings` block, outside `parameters`. v2.8's validator only checks `parameters`, so it loads such files and ignores the block (checked with v2.8's own `validate_scan_config`).
+    - `validate_lockin_settings`: known lock-ins and keys, labels from the boxes' lists, a finite phase in the box's range with at most 2 decimals (the lock-in takes 0.01 deg steps).
+    - `apply_lockin_settings`, last in `apply_scan_config` (after the other parameters and the Pass channel note), runs at Imp. Conf. and at the start of every queued scan. It sends the settings to each lock-in that the recipe marks active and that is connected, reads all three back (`refresh_lockin_settings`, also after a failed command, without its dialog), and raises on a difference. The phase is compared to 0.01 deg, wrapped at +-180 deg as the SR830 shows it (PHAS 200 reads back -160).
+      - A failed apply makes Imp. Conf. warn (the message says that the scan parameters were applied); a queue stops with its usual line, after blocking the beam if its first scan fails.
+      - A disconnected active lock-in gets a warning at Imp. Conf. ("not applied"): its boxes would be overwritten from the instrument at connection. In a queue the instrument check stops the queue instead. When another lock-in fails, the failure message names the disconnected one too.
+      - An inactive lock-in is not touched.
+      - The Wait boxes keep the recipe's values: the time constant is sent directly, not through the box handler that recomputes the wait.
+    - The filter slope (18 dB/oct in the lab) has no box in the GUI, so it is not saved.
+  - **Phase arrows** (from OPTP v5.0):
+    - `phase1` / `phase2` have `UpDownArrows` with a step of 1 deg, and the OPTP tooltip line "Arrows: +/-1°; apply and read back immediately".
+    - A `valueChanged` connection to `apply_lockin_parameter(..., 'Phase')`: with keyboard tracking off, a step or Enter applies; typing does not. Instrument readbacks block signals, as before.
+    - Layout: the windows11 arrows sit side by side (about 42 px). With OPTP's Expanding policy the boxes asked for 124 px each, and both Lock-in boxes sit side by side. The left half grew from 832 to 933 px at the opening size, and the plots shrank from 805 to 704 px.
+    - Now the phase boxes have the Ignored policy and a minimum width of 94 px.
+    - Auto Zero and Realtime have fixed widths of 72 and 62 px; before they were up to 80 and 88, with a style minimum of 81. Their texts still fit, Realtime also in its checked (shifted) look.
+    - The row spacing stays 6 px: with 4 px the reading box left the column of the Sensitivity box (`test_thz_lockin_leds` failed 3/19, then passed again).
+    - Measured (windows11 style, real fonts):
+
+      | | v2.8 | v2.9 |
+      | --- | --- | --- |
+      | Scan page size hint | 826 px | 784 px |
+      | tab area / plots at 1661 px | 832 / 805 px | 819 / 818 px |
+      | reading box at 1661 / 1509 px (needs about 77) | 96 / 79 | 94 / 79 |
+      | phase box, its edit field (needs 51) | 64 / 60 | 94 / 52 |
+      | window minimum | 1509 x 994 | 1509 x 994 |
+
+  - **Settings box**: `configTabs` is wrapped in a QGroupBox `configGroup` titled "Settings" (layout `configGroupLayout`); widget names are unchanged. The `.ui` diff without whitespace is +144 / -15 lines (with the two tooltips of the review round); with whitespace it is larger, because the tab subtree is indented by one level.
+  - Version strings: `.ui` name, window title, `application_version` 2.9. The QSettings org is unchanged.
+  - `test_thz_queue.py` (shared): from v2.9 a queue waits for Run.
+    - The test connects a slot after the program's own one to the Queue Conf. button; it presses Run when `queue_waiting` exists and is true, and does nothing on earlier versions.
+    - Its fake lock-in now answers SR830's settings commands (by index, phase in degrees). Without them, v2.9 stopped each queue at its first scan, because the recipes exported with the fake connected carry lock-in settings (70/111).
+- Verification (opto_test; native Qt platform with the window off screen; no hardware; temporary settings and data; no mail sent):
+  - New `OPTP_System/tests/test_thz_v29.py`: 54/54 on v2.9 (46 before the review rounds). On v2.8 it gives 3/22: the static part stops at the first missing widget, and every later scenario fails.
+    - Nine in-memory mutants of v2.9 (one line removed each) each failed the checks of their feature. This was run on the first 41 checks, before the layout checks were added:
+      - no soak call: 3 checks;
+      - no lock-in apply: 4;
+      - no phase arrow apply: 1;
+      - Stop not deleting a waiting queue: 1;
+      - the soak always written: 2;
+      - no soak default for old recipes: the exports fail;
+      - Run ignoring the waiting queue: 4;
+      - no lock-in export: 1;
+      - no readback comparison: 1.
+    - Eight more mutants for the review fixes (below), on all 52 checks, each failed its check: the stale timer, Run's instrument check, the readback dialog, the readback after a failed command, the phase comparison, the phase decimals, the Run status message: 1 each; the lock-in settings applied before the Pass channel note: 3.
+    - Three more for round 2, on all 54 checks: Run without validating the files again: 1; Run checking only the first file: 2; the disconnected lock-in not named in a failure: 1.
+  - `test_thz_queue.py`: 111/111 on v2.8 and on v2.9 (also after each review round).
+  - With the path of v2.9 (after each review round) (v2.8 gives the same): `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27, `test_v43_live_process_file` all checks, `test_thz_notify` 29/29.
+  - Python compile passes; CRLF kept; no whitespace errors; the .ui parses as XML and loads in QUiLoader.
+  - Screenshots of the Inst. Config. & Log tab and of the Lock-in row at 1661 and 1509 px were checked by eye.
+- Found, NOT changed:
+  1. The status strip shows no position for a waiting queue (its "Queue k/N" starts with the first scan). The Scan Queue box and the status bar message show the waiting queue.
+  2. A recipe's lock-in settings are applied without asking. A recipe exported with a lock-in connected changes that lock-in at the next Imp. Conf. or queue start.
+  3. Thorlabs Stage1, OPTP, MO and OPTP Imaging do not have these changes (not requested).
+  4. The beam-safety items deferred until TEST 1 ends are still open.
+  5. In a queue, the suppressed "not applied" warning for a lock-in disconnected between two scans has no test (the instrument check right after it stops the queue, as before).
+- Codex review, round 1 (read-only, static; 12 findings). Fixed:
+  1. A recipe's lock-in settings were applied before the Pass channel note: a failed lock-in skipped the note and the reset of the flip mount state. They are now applied last.
+  2. The 1.1 s timer of a queue stopped between scans could start a new queue set up within that time, without Run. `start_next_queued_scan(first=False)` now never starts a waiting queue; only Run passes `first=True`.
+  4. A lock-in readback failure at a queue's first scan showed the readback dialog before the beam was blocked. The recipe readback now has no dialog (`refresh_lockin_settings(..., warn=False)`); the queue blocks the beam, then shows one warning that names the failure.
+  6. A queue waiting for Run kept the instrument check of Queue Conf. time. Run checks again.
+  7. A failed lock-in command (e.g. the time constant after the sensitivity) skipped the readback, so the boxes and a later export kept the old settings. The lock-in is now read back after a failed command too.
+  8. The phase was accepted within 0.011 deg (one 0.01 deg step off), and a recipe phase with more decimals was accepted. Now 2 decimals at most and a comparison within 0.005 deg, wrapped at +-180 deg.
+  9. The Imp. Conf. / Exp. Conf. tooltips, the comment above `SCAN_CONFIG_FIELDS` and the README still said that recipes hold no instrument settings; the README did not say that v2.8 refuses a recipe with a soak.
+  10. The status bar kept "press Run ... or Del. Queue" for up to 15 s after Run.
+  12. Tests made stricter: the arrow step must read the phase back, the queued time constant check needs lock-in reads in both scans, the soak Stop goes through the Stop button and its question, and a fixture replaces the TEST 1 recipe file of the data folder.
+- Codex review, round 1, NOT changed (inherited, the same in v2.8):
+  3. Closing the window with X bypasses Exit; it is on the beam-safety list (item 2). A soak makes the beam pass longer before such a close takes effect.
+  5. The scan plan and the travel are checked after the Pass, so a rejected plan follows the soak; with a long soak the sample is pumped that long before the rejection. Moving the plan checks before the Pass belongs to the beam-safety work.
+  11. `wait_beam_soak` reads its box from the scan thread, as the other waits there do.
+- Codex review, round 2 (of the round-1 fixes; read-only, static; 6 findings). Fixed:
+  1. A calibration file removed while the queue waited made the first scan fail at its validation, and the queue's protective Block then used the window's AutoBlock / Pass channel (beam-safety item 1, inherited). Run now validates every queued file again, before anything is applied.
+  3. At Imp. Conf., a failure of one lock-in skipped the warning about another that is not connected. The disconnected lock-ins are now found before anything is sent, and a failure message names them.
+  4. Tests: Run's check uses an instrument needed by the second file only, and a removed calibration file; the Block-before-dialog check counts information dialogs too.
+  5. Tests: the file-dialog patches are undone after each scenario, and `setup` reads the new fake lock-in into the boxes, so no scenario exports the previous one's settings.
+  6. README still named the TEST 1 recipe file in the test description.
+- Codex review, round 2, NOT changed: 2. The 1.1 s timer of a stopped queue can still start the second scan of a new queue early, if that queue was started with Run and its first scan ended within the 1.1 s (beam-safety item 6; the data file name is still unique, as file creation never overwrites).
+- Codex review, round 3 (of the round-2 fixes; 3 findings). Fixed (tests and text only):
+  2. The calibration check now queues a recipe with a real temporary calibration file and removes the file while the queue waits (before, it edited the queued payload).
+  3. README and the test said "the beam is blocked before any dialog"; the guarantee is before the lock-in failure warning (a changed Pass channel still shows its note first, before anything is sent).
+- Codex review, round 3, NOT changed: 1. A calibration file removed in the milliseconds between Run's validation and the first scan's apply still makes the queue's Block use the window's AutoBlock / Pass channel (beam-safety item 1).
+- Not checked: real instruments (SR830 commands and readback, the soak with the real flip mount); opening and saving the `.ui` in Designer; a second Qt version.

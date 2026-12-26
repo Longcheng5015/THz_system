@@ -52,6 +52,9 @@ scan worker and fake instruments that record every move.
 
     python OPTP_System/tests/test_thz_queue.py [path to the GUI .py, default THz Emission PIStage v2.8]
 
+From v2.9 a queue waits for Run: the test presses Run after Queue Conf. when the program has queue_waiting
+(the v2.9 features themselves are in test_thz_v29.py).
+
 No hardware, no mail. Native platform with the window off screen (the text-fit checks need the real fonts).
 QSettings and data go to a temporary folder that is removed at the end.
 """
@@ -194,9 +197,29 @@ class Axis:
 
 
 class Lockin:
-    """fail_on: 1-based SNAP? reads that raise (a GPIB timeout)."""
+    """fail_on: 1-based SNAP? reads that raise (a GPIB timeout). Settings as SR830 (by index; phase in degrees):
+    v2.9 sends the lock-in settings saved in a configuration and reads them back."""
     def __init__(self, fail_on=()):
         self.fail_on, self.snaps = set(fail_on), 0
+        self.sens, self.tc, self.phase = 23, 8, 0.0
+
+    def set_sensitivity(self, index):
+        self.sens = index
+
+    def set_time_constant(self, index):
+        self.tc = index
+
+    def set_phase(self, value):
+        self.phase = round(value, 2)
+
+    def get_sensitivity_index(self):
+        return self.sens
+
+    def get_time_constant_index(self):
+        return self.tc
+
+    def get_phase(self):
+        return self.phase
 
     def snap(self, *params):
         self.snaps += 1
@@ -249,6 +272,16 @@ def fake_order(entries):
 
 
 m.ask_queue_order = fake_order  # the v2.5 order window (v2.4 asks a Yes/No question instead)
+
+
+def press_run_if_waiting():
+    """v2.9: a Queue Conf. queue waits for Run. Connected after the program's own slot, so it runs once the queue
+    is set up; on earlier versions (no queue_waiting) it does nothing."""
+    if getattr(m, 'queue_waiting', lambda: False)():
+        ui.runButton.click()
+
+
+ui.queueScanConfig.clicked.connect(press_run_if_waiting)
 
 
 def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=(), crash_at_irot2=None, block_fail_on=(),
