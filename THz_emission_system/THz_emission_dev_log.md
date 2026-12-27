@@ -1632,3 +1632,12 @@ This document records the overall development and debugging history for the THz 
   - A temperature scan still ramps to its first point before the plan is checked (beam blocked by AutoBlock during the change). The plan stays inside the temperature loop, where it reads the boxes: the code of 1D_THz peak tracking updates `iPos1` between points. 1D_THz itself cannot be chosen in the mode box or in a recipe, as in v2.9.
   - `wait_beam_soak` reads its box from the scan thread (v2.9 round 1, item 11).
 - Not checked: real instruments (the flip mount moving during a Stop, a failed real Block); the window's X with the real Windows title bar (the test sends the same `QCloseEvent` with `QWidget.close()`); opening and saving the `.ui` in Designer; a second Qt version.
+
+### PIStage v2.8, v2.9, v3.0 - Rotary3 default serial (in place)
+- Date: 2026-12-27
+- Main change: the default Kinesis serial of Rotary3 (`Rot3_res`, Inst. Config. tab) is now 27005004, the KDC101 that drives the 1300 nm quarter-wave plate for the LNO TEST 2 (was 27255894).
+- Details:
+  - One `<string>` in each `.ui`; nothing else changed. The serial saved in QSettings (`InstrumentConnections/Rot3_res`) still wins over the `.ui` default; on the lab PC it already was 27005004, so the programs behave as before there.
+  - Found, NOT changed (Kinesis setting, not program code): Kinesis assigns the stage type MTS50-Z8 (a 50 mm linear stage, travel 0 .. 50) to controller 27005004 (`C:\ProgramData\Thorlabs\MotionControl\ThorlabsDeviceConfiguration.xml`), while Rotary2 (27005114) has PRM1-Z8. `RotaryStage` loads this stage type, so with a PRM1Z8 mount on that controller a target in degrees is scaled as millimetres and targets above 50 are refused by the travel check. The stage type is chosen in the Kinesis software. The user switched it to PRM1/M-Z8 and homed the axis (2026-12-27); v2.8 then reported travel 0 .. 360 for Rotary3, and moves to 45 and 135 turned the plate by 45 and 90 deg (checked by eye).
+- Verification: the three `.ui` files parse as XML, CRLF kept, `git diff` shows one changed line per file.
+- Not checked: opening the `.ui` in Designer; starting the programs with an empty QSettings.
