@@ -556,8 +556,8 @@ scenario('stop', lambda: stop_case(
     setup_kwargs={'stage_delay': 0.03}, during=press_stop))
 scenario('stopmarks', lambda: check('Scan Queue box after Stop: scan 1 ✗, scans 2 and 3 not run',
                                     [r[:2] for r in queue_rows()[1:]] == ['✗ ', '  ', '  '], queue_rows()))
-scenario('error', lambda: stop_case(
-    'error', 'scan error in scan 2 (filter target 60 outside 0 .. 50)', 2,
+scenario('error', lambda: stop_case(  # v3.0 checks the plan before the data file: no file for the rejected scan 2
+    'error', 'scan error in scan 2 (filter target 60 outside 0 .. 50)', 1 if 'plan_error' in source else 2,
     'Queue stopped at scan 2/3 (q_set2.json): scan error:',
     configs=lambda: [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'),
                      config('q_set2.json', 12.0, 60.0, 56.25, 22.5, 'setB'),

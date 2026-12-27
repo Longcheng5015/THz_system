@@ -535,10 +535,10 @@ m.dataSave_path = str(folder)
 errors.clear(); enable_log.clear()
 m.runScan()
 deadline = time.monotonic() + 5
-while not (errors and in_block.is_set()) and time.monotonic() < deadline:
+while not in_block.is_set() and time.monotonic() < deadline:  # v3.0 reports the rejected plan after this Block
     app.processEvents()
     time.sleep(0.01)
-for _ in range(10):  # let the error slot run while the worker sleeps in AutoBlock
+for _ in range(10):  # before v3.0: let the error slot run while the worker sleeps in AutoBlock
     app.processEvents()
     time.sleep(0.01)
 running = m.scan_Thread.isRunning()

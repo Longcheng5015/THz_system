@@ -229,6 +229,7 @@ check('Config. Mail puts the setup command on the clipboard and says to paste it
 
 # ---- settings restored by a new window ----
 m.stop_console_mirror()
+m._exit_state = 'quitting'  # THz PIStage v3.0 asks the Exit question when its window closes; here it is only replaced
 ui.close()
 m2 = new_window()
 check('a new window restores ticked, sender and recipient',
