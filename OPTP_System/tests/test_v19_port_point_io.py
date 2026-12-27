@@ -553,7 +553,7 @@ m.dataSave_path = str(folder)
 errors.clear(); warnings.clear(); enable_log.clear()
 m.runScan()
 deadline = time.monotonic() + 5
-while not (errors or warnings) and time.monotonic() < deadline:
+while not (errors or warnings or in_block.is_set()) and time.monotonic() < deadline:  # MO v3.7 / Imaging v2.7 report the rejected plan after this Block
     app.processEvents()
     time.sleep(0.01)
 for _ in range(10):

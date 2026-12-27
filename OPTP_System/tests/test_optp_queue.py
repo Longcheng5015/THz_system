@@ -201,6 +201,25 @@ class Lockin:
     search's single read, a THz peak at PEAK mm on Stage1."""
     def __init__(self, fail_on=(), nan_on=()):
         self.fail_on, self.nan_on, self.snaps = set(fail_on), set(nan_on), 0
+        self.sens, self.tc, self.phase = 23, 8, 0.0  # as SR830 (by index; phase in degrees): v5.1 sends and reads them
+
+    def set_sensitivity(self, index):
+        self.sens = index
+
+    def set_time_constant(self, index):
+        self.tc = index
+
+    def set_phase(self, value):
+        self.phase = round(value, 2)
+
+    def get_sensitivity_index(self):
+        return self.sens
+
+    def get_time_constant_index(self):
+        return self.tc
+
+    def get_phase(self):
+        return self.phase
 
     def snap(self, *params):
         self.snaps += 1
@@ -281,6 +300,16 @@ def fake_order(entries, note=''):
 
 
 m.ask_queue_order = fake_order
+
+
+def press_run_if_waiting():
+    """v5.1: a Queue Conf. queue waits for Run. Connected after the program's own slot, so it runs once the queue
+    is set up; on earlier versions (no queue_waiting) it does nothing."""
+    if getattr(m, 'queue_waiting', lambda: False)():
+        ui.runButton.click()
+
+
+ui.queueScanConfig.clicked.connect(press_run_if_waiting)
 
 
 def soak(thread=None):  # the real soak (0 min), with the flip mount position when it starts

@@ -4,7 +4,7 @@ Companion to `OPTP_dev_log.md`. The dev log records **what was changed**; this f
 **what is still open**. Every item here should either get done or get an explicit decision to
 drop it - do not let items rot silently.
 
-Last updated: 2026-10-06 (v4.01 display-only live scan progress)
+Last updated: 2026-12-27 (v5.1 queue waits for Run, lock-in settings in recipes, beam-safety fixes)
 
 **Working rules for this folder**
 - All `.py` and `.ui` files here are **CRLF throughout**. `sed -i` under MSYS/Git-Bash silently
@@ -16,6 +16,21 @@ Last updated: 2026-10-06 (v4.01 display-only live scan progress)
   Back them up to `inst_libs/backup_before_<reason>/` with a README before changing them.
 
 ---
+
+## v5.1 - Queue waits for Run, lock-in settings in recipes, beam-safety fixes - IMPLEMENTED, lab check open
+
+Entry point: OPTP_system_iTC_v5.1.py with OPTP_iTC_main_v5.1.ui; v5.0 is preserved. Port of THz Emission
+PIStage v2.9 / v3.0 (OPTP_dev_log.md, "v5.1"). Checked with fake instruments only.
+- [ ] Queue Conf., then Run: the queue waits until Run; Del. Queue deletes a waiting queue; Stop with a
+  queue waiting writes no ScanLog line.
+- [ ] Imp. Conf. of a recipe with lock-in settings, both SR830s connected: sensitivity, time constant and
+  phase are sent and read back, the Wait boxes keep the recipe's values, a 200 deg phase reads back as -160.
+- [ ] Stop while the flip mount opens (no temperature scan): no data file, no stage move, the mount back
+  at Block.
+- [ ] The window's X during a scan: one Exit question; Yes waits for the end Block, then closes the
+  instruments and quits.
+- [ ] A queue whose first recipe cannot start, with the window on the other Pass channel: the mount goes to
+  the files' Block position and the window shows the files' channel.
 
 ## v4.01 - Early rotary peak-search progress - IMPLEMENTED, lab check open
 

@@ -663,3 +663,100 @@ This document records the overall development and debugging history for the MO_S
   - `test_v43_live_process_file` (its quit check now reads `_console_file` with `getattr`): all checks pass. `test_mo_queue` 127/127 on the native platform with the window off screen. `test_thz_notify` 29/29 with `QT_QPA_PLATFORM=offscreen`; on the native platform 28/29, only its clipboard check failed, as on the other four systems in the same run (Windows refused clipboard access; see the earlier locked-session notes).
   - Python compile passes; CRLF kept; no whitespace errors.
 - Not checked: Explorer's "Compressed (zipped) folder" and 7-Zip themselves (the test opens the file the way 7-Zip does); real instruments.
+
+### v3.7 - the queue waits for Run, Del. Queue, soak after pass, lock-in settings in recipes, phase arrows, Settings box; beam-safety fixes for unattended queues (from THz Emission PIStage v2.9 / v3.0)
+- Date: 2026-12-27
+- Main change: `MO_system_iTC_v3.7.py` and `MO_system_iTC_v3.7.ui`, copied from v3.6, with the changes THz Emission PIStage made in v2.9 and v3.0, adapted to MO (user request 2026-12-27: port them to the four systems, each as a new version). Reasons, alternatives and review rounds of the reference: `THz_emission_system/THz_emission_dev_log.md`, entries "PIStage v2.9" and "PIStage v3.0". The window title is "MO System v3.7" and the recipe application version "3.7". Settings (`MO_System`) and the data folder (`TPOP_Data/`) are unchanged; v3.6 is unchanged.
+  - From PIStage v2.9:
+    1. Queue Conf. no longer starts the queue at once: it waits for Run.
+    2. Del. Queue in the Scan Queue box deletes a waiting queue, or clears the list of an ended one.
+    3. Soak after pass (s) on Inst. Config. > PM config (0 .. 3600 s, default 0): with AutoBlock on, the scan waits this long after the beam pass.
+    4. The PM config / Notify tabs sit in a group box titled "Settings".
+    5. Recipes carry the lock-in settings (sensitivity, time constant, phase).
+    6. The Phase boxes have arrows of 1 deg that apply and read back at once.
+  - From PIStage v3.0, the seven beam-safety fixes for unattended queues:
+    1. A queue whose first scan cannot start blocks the beam with the AutoBlock and Pass channel of its files, not of the window.
+    2. The window's X goes through Exit.
+    3. A rejected scan plan is reported after the end Block.
+    4. Stop (or Exit) confirmed while the flip mount opens ends the scan before the data file and any stage move.
+    5. A queue that stops before any scan of the session writes its stop line to the day's ScanLog file.
+    6. One queue timer: the timer between two queued scans can no longer start the next scan of a later queue early.
+    7. The scan plan and the travel are checked before the Pass and the soak (MO: also before the 1D_THz Stage2 peak search).
+- Details:
+  - .ui by a 3-way merge (`git merge-file`: the v3.7 copy, PIStage v2.8 as the base, PIStage v3.0 as the other side). The one conflict, the window title, kept MO's.
+    - The change set equals PIStage v2.8 -> v2.9 line by line (26 hunks, difflib), apart from the title: Del. Queue (`queueButtonRow`, `queueButtonGap`, `deleteQueue`), `fmLabel_soak` / `beamSoak`, the group box `configGroup` / `configGroupLayout` around `configTabs`, the phase boxes and the Auto Zero / Realtime widths, the Imp. Conf. / Exp. Conf. tooltips. 144 lines added and 15 removed without whitespace (the tab subtree is indented by one level).
+    - The Rotary3 default serial that PIStage v2.8 - v3.0 got in place (27005004) did not come over: MO keeps 27255894.
+  - .py by the same 3-way merge (PIStage v2.8 -> v3.0). The Live Process file change of v3.0 merged without a conflict, as MO v3.6 already has it byte for byte. Seven conflicts, resolved by hand:
+    - the .ui name; MO's recipe format `MO.scan_config` and version 3.7; MO's comments on old recipes ("so MO v3.6 still loads the file", "saved before v3.7");
+    - MO's queue docstring (all queued scans write to the folder in use when the queue starts; MO's `runScan` sets no folder);
+    - the scan logic (adaptations 1 - 3 below).
+    - A line comparison with PIStage's change set (difflib, net added and removed lines, version tags normalised) shows only the Live Process hunk (already in MO), the per-system strings and the adaptations below. Comments that name a version say v3.7 where PIStage says v2.9 or v3.0.
+  - MO adaptations (deviations from PIStage v2.9 / v3.0):
+    1. **Item 7 at MO's two Pass points.** MO let the beam through at two places: after a temperature point's sample soak (inside the temperature branch, before the 1D_THz Stage2 peak search), and without a temperature scan right before the data file. PIStage has one. The plan block (read the boxes, check the repetitions, the position sequences, the polarization plan, the travel check) moved from after the data file to right after the temperature change and soak, and the two identical Pass blocks are now one, after the plan. Order per temperature point: Block, ramp, stabilization, sample soak (as before), plan, Record, Pass (or Ref. Block's Block), soak after pass, Stop check, 1D_THz peak search (as before, only with a temperature list), data file, datasets, scan. Without a temperature scan: plan, Record, Pass, soak, Stop check, data file. The beam is switched at the same moments as in v3.6.
+    2. **The Stage2 plan follows the peak search.** The search changes iPos2 after the Pass, so the plan made before the Pass has the iPos2 from before the search. When the search finds a peak, the worker now sets iPos2 to it (within the iPos2 box's range, as the box keeps it: `setValue` clamps to 0 .. 220 mm) and makes the Stage2 positions again from it. Only the positions depend on iPos2; the step and count lists do not. The Stage2 travel is not checked again: the PM500 driver has no `travel_limits`, so the travel check has never covered Stage2.
+       - Found while testing this: v3.6 read iPos2 from the box right after sending the peak to it through a queued signal (`tds_peak_update`). With the fake instruments (no latency) the scan then ran around the old iPos2 (10.000, 10.001, 10.002 mm, and `iPos2` = 10.0 in the data file) while the box showed the peak (9.949 mm). On the real instruments it depends on thread timing. v3.7 takes the peak from the search result, so the scan and the data file use it.
+       - The user confirmed on 2026-12-27 that this stays: after a successful search, Stage2 starts at the peak found.
+    3. **The soak comes before the peak search.** At a temperature point in 1D_THz the soak follows the Pass and comes before the Stage2 peak search, so the search finds the peak of the settled sample. `wait_beam_soak`'s docstring says so. The `.ui` tooltip is PIStage's ("before the data file and the first point"), still true.
+    4. The `on_handle_scan_error` comment, which said that the worker blocks the beam after this signal (true for a rejected plan up to v3.6), now says that v3.7 sends it after the end-of-scan Block. PIStage v3.0 kept the old comment.
+  - Item 7, waits with the beam passing in MO (checked as asked):
+    - The 1D_THz Stage2 peak search (201 moves and reads) needs the beam and runs after the Pass, as before. A rejected plan no longer lets the beam through, soaks or searches: it is found before the Pass.
+    - The temperature ramp, the stabilization and the sample soak (WaitSamStable) run with the beam blocked (AutoBlock blocks before each temperature change); Record measures with the beam blocked; the soak after pass is the only new wait with the beam passing.
+    - As in PIStage (v3.0 round 1, NOT changed 2): the plan is now made before Record's or Ref. Block's Block. Without a temperature scan, a beam left passing after the alignment passes a few ms longer (PIStage measured 4 - 8 ms from Run to the Pass on fakes; MO's plan code is the same and was not timed). With a temperature scan the beam is already blocked before the ramp.
+    - A temperature scan still ramps to its first point before the plan is checked (beam blocked during it), as in PIStage.
+  - Layout (PySide6 6.11, windows11 style, native platform, window off screen). The phase arrows widened the left half in PIStage v2.9 first; its fix (phase boxes Ignored with a minimum of 94 px, Auto Zero 72 px and Realtime 62 px fixed) is in the merged `.ui`, and MO's numbers are PIStage's:
+
+    | | v3.6 | v3.7 |
+    | --- | --- | --- |
+    | Scan page size hint | 826 px | 784 px |
+    | left half (tab area) / plots at the opening size 1661 x 994 | 832 / 805 px | 819 / 818 px |
+    | at the minimum size 1515 x 994 | 790 / 701 px | 790 / 701 px |
+    | at 1920 x 1032 | 948 / 948 px | 948 / 948 px |
+    | reading box at 1661 / 1515 px (needs 77) | 96 / 79 | 94 (Lock-in 2: 93) / 79 |
+    | phase box, its edit field (needs 51) | 64 / 60 | 94 / 52 |
+    | Auto Zero / Realtime (their texts need 70 / 62) | 80 / 88 | 72 / 62 |
+    | window minimum | 1515 x 994 | 1515 x 994 |
+
+    - Of 257 named visible widgets of the Scan tab, only the six Lock-in row widgets (`phase1/2`, `autoZero1/2`, `realtimeDisp1/2`) changed at the minimum size and at 1920 x 1032. At the opening size 226 moved because the left half is 13 px narrower and the plots 13 px wider, as in PIStage v2.9.
+    - Screenshots of the Scan tab's Lock-in rows and of the Inst. Config. & Log tab (Settings box, Soak after pass, Del. Queue) were checked by eye.
+  - Shared tests that fail on v3.7 because of the intended changes were not edited (the user's rule for this port); each passes with a minimal, backwards-compatible change, tested on a temporary copy (the coordinating session has the exact text):
+    - `test_mo_queue.py`: press Run after Queue Conf. when the program has `queue_waiting` (as `test_thz_queue.py` since PIStage v2.9); its fake lock-in answers the SR830 settings commands that v3.7 sends; the rejected scan 2 of the 'error' scenario leaves no data file when the program has `plan_error` (as `test_thz_queue.py` since v3.0). The copy gives 127/127 on v3.7 and on v3.6.
+    - `test_v19_port_point_io.py` (section 7b, rejected plan): wait for the slow end Block (`in_block`) instead of the error, which v3.7 reports after it (as `test_thz_v19_point_io.py` since v3.0). The original gives 41/42 on v3.7 (only that check: the error came after the Block, when the worker had ended) and 42/42 on v3.6; the copy gives 42/42 on both.
+- Verification (opto_test, PySide6 6.11; native Qt platform with the window off screen; no hardware; temporary settings and data; `SYS_COM_MAIL_DIR` pointed at an empty folder, no mail):
+  - New `OPTP_System/tests/test_mo_v37.py`, from `test_thz_v29.py` and `test_thz_v30.py` with MO's fakes (a Thorlabs Stage1, the PM500 Stage2 in um with its axis recorded, a lock-in with the SR830 settings, the `snap()` arguments the driver takes and the peak search's read, the flip mount, a Mercury iTC): 75/75 on v3.7. On v3.6 it gives 8/54: the passes are behaviour v3.6 already has (title, version, `self.ui` names, no soak line without a soak, the wait box from the recipe, an inactive lock-in untouched, typing a phase without Enter); every new check fails, among them the queue starting at Queue Conf., a plan outside the travel after the Pass with a data file, the temperature plan after the Pass and 201 search reads, Stop during the Pass followed by a data file, a queue that never ran blocking with the window's channel, the X closing the window, and the scan after the peak search at the old iPos2.
+    - MO-specific checks: the soak before the Stage2 peak search (Pass, soak, search, data file; the first search read 2 s after the Pass) and Stop during it (no search read, no data file); a plan outside the travel at a temperature point (Block, setpoint, end Block; no Pass, no soak, no search read, no data file); after the search, Stage2 moves to 9.949, 9.950, 9.951 mm and the three points are read there, the box and the data file's `iPos2` say 9.949 (only PM500 axis X).
+  - 40 in-memory mutants of v3.7 (`__file__` kept, one fix reverted each), run with the final test, each fail their own checks:
+    - v2.9 items: no soak call (5 checks), no lock-in apply (9), no phase arrow apply (1), Stop keeping a waiting queue (1), the soak always written (2), no soak default for old recipes (the exports fail: 32/51), Run ignoring the waiting queue (27), no lock-in export (1), no readback comparison (1), the stopped queue's timer starting a waiting queue (1), Run without the instrument check (2), Run without validating again (2), the readback dialog (1), phase tolerance 0.011 deg (1), phase decimals unchecked (1), the Run status message (1), the disconnected lock-in not named (1), the lock-in settings before the Pass channel note (1);
+    - v3.0 items: the window keeping its Pass channel (2), the window's AutoBlock deciding (1), the files' channel not used (2), a mount read before the protective Block (1), no close filter (1), the filter asking in every state (the first check fails, then nested exits recurse until the process ends), no 'asking' state (1), No keeping 'asking' (1), no 'stopping' state (1), no 'quitting' state (1), the plan error emitted before the Block (1), no Stop check after the Pass (3), no ScanLog path without a scan (2), the ScanLog path set only once (1), a new timer per scan as in v3.6 (1), Del. Queue keeping a pending start (2), Run keeping a pending start (1), Stop logging before the stop flag (1), Exit logging before the stop flag (2);
+    - MO: no Stage2 plan after the peak search (1), only iPos2 set again (1), the soak after the peak search (2).
+  - Existing tests with the path of v3.7: `test_rotary_coupling mo` 20/20, `test_realtime_reader mo` 27/27, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_v43_live_process_file` all checks, `test_live_process_release` all 3 checks; `test_v19_port_point_io mo` 41/42 and the `test_mo_queue.py` copy 127/127 (above).
+    - `test_thz_main_live_process` 17/18 on v3.7 and on v3.6: the one-line Rot3 check knows only THz versions, as since v3.4.
+    - `test_thz_notify` 28/29 on v3.7 and on v3.6, only its clipboard check: the workstation was locked during the run (LogonUI was running), and Windows then refuses clipboard access to every program. 29/29 on v3.7 with `QT_QPA_PLATFORM=offscreen`.
+    - Not run: `test_pump_power` and `test_scanlog` (not to be run here); `test_v43_itc_ethernet` (it connects to the real Mercury iTC address).
+  - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader; all 158 `self.ui` names the program uses exist in the .ui.
+- Codex review, round 1 (read-only, static; 16 findings). It found the port complete and the `.ui` identical to PIStage's change apart from the title. Fixed:
+  - 10. The peak-search check accepted a scan that went back to the old Stage2 positions after the first move: it now checks every Stage2 move and the position of each read (a mutant setting only iPos2 again passed it before).
+  - 11. The temperature rejection check now requires Block, setpoint, end Block in that order.
+  - 12. The wait box check started at the recipe's value; it now starts at 300 ms.
+  - 13. The queue checks now require no lock-in command before Run, and look at the commands after Run.
+  - 14. The fakes: the PM500 records its axis (checked: X), the peak comes from the Stage2 position, `snap()` takes only the driver's arguments, the Mercury fake returns True as the driver.
+  - 15. The changes the shared tests need (above).
+  - 16 (second half). The `on_handle_scan_error` comment (adaptation 4).
+- Codex review, round 1, NOT changed:
+  1. With AutoBlock off, a Stop during the plan is seen at the first point, after the data file and the move to the start: the new check sits in the AutoBlock branch, as in PIStage v3.0; v3.6 also created the file and moved first (no beam is switched with AutoBlock off).
+  2. The plan before Record's or Ref. Block's Block (PIStage v3.0 round 1, NOT changed 2; above).
+  3. The next temperature point's search and plan read iPos2 from the box, which the previous point's search set through a queued signal. The ramp, the stabilization and the sample soak lie between them (seconds to minutes), and changing where the search starts would change MO's own search logic. `wait_beam_soak` and the iPos2 range are read from the scan thread, as the other boxes there.
+  4. An exception while a data file's datasets are written leaves the file open until the next scan (inherited; PIStage v3.0 round 1, NOT changed 5).
+  5. A screenshot taken during the soak, before the new data file exists, can replace the previous scan's PNG (inherited; v3.6 "folder chosen with ..." entry, Found NOT changed). The soak makes this window longer.
+  6. Two lock-ins at the same address with different recipe settings: the second overwrites the first after its readback (the same in PIStage).
+  7. Run validates the queued recipes as they were read at Queue Conf.; a recipe edited on disk while the queue waits is not read again (the calibration file is). The same in PIStage.
+  8. Exit can go on while the Mercury iTC realtime updater sleeps a long interval (inherited; PIStage v3.0 round 1, NOT changed 3).
+  9. A stage connection's nested wait lets the connection go on after a confirmed Exit (inherited; PIStage v3.0 round 1, NOT changed 4).
+  16 (first half). The Live Process line "Applied new TDS peak position ... to iPos1" (and its comment) names iPos1 for iPos2; MO's own text from before v3.7.
+  - Round 1 changed no program logic (one comment), so no second round was run.
+- Found, NOT changed (as in PIStage v2.9 / v3.0, inherited here):
+  1. The status strip shows no position for a waiting queue; the Scan Queue box and the status bar message show it.
+  2. A recipe's lock-in settings are applied without asking.
+  3. After Run's retry (a dialog open at Run) and a failed second Run, the queue title says "started" while the queue waits (display only).
+  4. An X followed by the Exit button before the deferred question has run (0 ms) gives two questions; not reachable by hand.
+  5. A start angle outside the travel with Manu. Cali. (coupled targets inside it): the positioning move fails and is ignored, as before.
+- Not checked: real instruments (SR830 settings commands and readback, the soak and the Stop with the real flip mount, the PM500 during a peak search after the soak, the window's X with the real Windows title bar); opening and saving the `.ui` in Designer; a second Qt version; `test_ui_screenshot mo` and `test_scan_config mo` (pinned to MO v2.7).

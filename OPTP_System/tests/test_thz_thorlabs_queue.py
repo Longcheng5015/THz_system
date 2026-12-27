@@ -57,6 +57,9 @@ test_thz_queue.py (PIStage); the window sizes and the recipe version are this sy
 
     python OPTP_System/tests/test_thz_thorlabs_queue.py [path to the GUI .py, default THz Emission ThorlabsStage v1.6]
 
+From v1.7 a queue waits for Run: the test presses Run after Queue Conf. when the program has queue_waiting
+(the v1.7 features themselves are in test_thz_thorlabs_v17.py).
+
 No hardware, no mail. Native platform with the window off screen (the text-fit checks need the real fonts).
 QSettings and data go to a temporary folder that is removed at the end.
 """
@@ -199,9 +202,29 @@ class Axis:
 
 
 class Lockin:
-    """fail_on: 1-based SNAP? reads that raise (a GPIB timeout)."""
+    """fail_on: 1-based SNAP? reads that raise (a GPIB timeout). Settings as SR830 (by index; phase in degrees):
+    v1.7 sends the lock-in settings saved in a configuration and reads them back."""
     def __init__(self, fail_on=()):
         self.fail_on, self.snaps = set(fail_on), 0
+        self.sens, self.tc, self.phase = 23, 8, 0.0
+
+    def set_sensitivity(self, index):
+        self.sens = index
+
+    def set_time_constant(self, index):
+        self.tc = index
+
+    def set_phase(self, value):
+        self.phase = round(value, 2)
+
+    def get_sensitivity_index(self):
+        return self.sens
+
+    def get_time_constant_index(self):
+        return self.tc
+
+    def get_phase(self):
+        return self.phase
 
     def snap(self, *params):
         self.snaps += 1
@@ -254,6 +277,16 @@ def fake_order(entries):
 
 
 m.ask_queue_order = fake_order  # the order window
+
+
+def press_run_if_waiting():
+    """v1.7: a Queue Conf. queue waits for Run. Connected after the program's own slot, so it runs once the queue
+    is set up; on earlier versions (no queue_waiting) it does nothing."""
+    if getattr(m, 'queue_waiting', lambda: False)():
+        ui.runButton.click()
+
+
+ui.queueScanConfig.clicked.connect(press_run_if_waiting)
 
 
 def setup(name, rot2_fail_on=(), pass_fail_on=(), stage_delay=0.0, read_fail_on=(), crash_at_irot2=None, block_fail_on=(),
@@ -541,8 +574,8 @@ scenario('stop', lambda: stop_case(
     setup_kwargs={'stage_delay': 0.03}, during=press_stop))
 scenario('stopmarks', lambda: check('Scan Queue box after Stop: scan 1 ✗, scans 2 and 3 not run',
                                     [r[:2] for r in queue_rows()[1:]] == ['✗ ', '  ', '  '], queue_rows()))
-scenario('error', lambda: stop_case(
-    'error', 'scan error in scan 2 (filter target 60 outside 0 .. 50)', 2,
+scenario('error', lambda: stop_case(  # v1.7 checks the plan before the data file: no file for the rejected scan 2
+    'error', 'scan error in scan 2 (filter target 60 outside 0 .. 50)', 1 if 'plan_error' in source else 2,
     'Queue stopped at scan 2/3 (q_set2.json): scan error:',
     configs=lambda: [config('q_set1.json', 10.0, 5.0, 45.0, 22.5, 'setA'),
                      config('q_set2.json', 12.0, 60.0, 56.25, 22.5, 'setB'),

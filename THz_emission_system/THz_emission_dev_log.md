@@ -1659,3 +1659,95 @@ This document records the overall development and debugging history for the THz 
   - OPTP v5.0, MO v3.6 and OPTP Imaging v2.6 got the same change (their dev logs).
 - Found, NOT changed: all earlier versions since OPTP v4.3, THz Emission v1.8, MO v2.9 and OPTP Imaging v2.0 still hold the file open.
 - Not checked: Explorer's "Compressed (zipped) folder" and 7-Zip themselves (the test opens the file the way 7-Zip does); the v3.0 that was open on the lab PC during this change keeps the old code until it is restarted; real instruments.
+
+### ThorlabsStage v1.7 - the queue waits for Run, Del. Queue, soak after pass, lock-in settings in recipes, phase arrows, Settings box, beam-safety fixes (from PIStage v2.9 / v3.0)
+- Date: 2026-12-27
+- Main change: created from v1.6 (Stage1 on the Thorlabs Kinesis stage, otherwise at the level of PIStage v2.8). It adds the six user requests of PIStage v2.9 and the seven beam-safety fixes of PIStage v3.0, with their review fixes. v1.6 is not changed.
+  - From PIStage v2.9: Queue Conf. waits for Run; Del. Queue; Soak after pass (s) on Inst. Config. > PM config; the PM config / Notify tabs in a "Settings" group box; the lock-in settings (sensitivity, time constant, phase) in recipes; the Phase boxes with 1 deg arrows that apply and read back at once.
+  - From PIStage v3.0: when the first scan of a queue started with Run cannot start (its file cannot be applied, or an instrument is not ready), the beam is blocked with the queued files' AutoBlock and Pass channel (with AutoBlock on in the files); the window's X goes through Exit; a rejected plan is reported after the end Block; Stop confirmed while the mount opens ends the scan before the data file and any stage move; the stop line of a queue that never ran goes to the day's ScanLog; one queue timer; the scan plan and the travel are checked before the Pass and the soak.
+  - Behaviour, ScanLog lines, recipe fields and widgets are those of PIStage v3.0. The details and their review rounds are in the entries "PIStage v2.9 - ..." and "PIStage v3.0 - ..." above.
+- Details:
+  - Made by a 3-way merge (`git merge-file`) of the `.py` and the `.ui`: ThorlabsStage v1.6, with PIStage v2.8 as the base and PIStage v3.0 as the other side.
+    - Three conflicts in the `.py` (the `.ui` name, the export with `application_version`, the import of old recipes) and one in the `.ui` (the title) were resolved with this system's values.
+  - Not ported, as intended:
+    - The Live Process file change of PIStage v3.0. v1.6 has it already (in place, byte-identical), so the merge took it from both sides without a change.
+    - The Rotary3 default serial of the PIStage `.ui` files (27005004). This `.ui` keeps 27255894.
+    - The other ThorlabsStage values stay too: the Stage1 box ranges (iPos1 0-220 mm, default 110 mm), serials 73854033 (Stage1) and 27004364 (Rotary1), the QSettings org `THz_emission_system_ThorlabsStage`.
+  - Adapted:
+    - The recipe's `application_version` is 'ThorlabsStage 1.7'. Format and schema are unchanged, so recipes stay exchangeable with PIStage v2.9 / v3.0 as far as the box ranges allow, as before.
+    - The version tags in the comments of the ported code read v1.7 instead of v2.9 / v3.0 (34 places).
+    - Three comments name this system's versions:
+      - a recipe saved with soak 0 s leaves the field out, so v1.6 still loads it;
+      - a recipe without the field was "saved before v1.7 (PIStage v2.9) or with 0 s";
+      - a recipe without the lock-in block was "saved before v1.7, or without known lock-in settings" (no lock-in connected, or all its readbacks failed).
+  - Nothing else differs from the reference. The added and removed lines of v1.6 -> v1.7 (`.py` +331 / -97) were compared with those of PIStage v2.8 -> v3.0 without the Live Process change, after normalising the version strings and tags: equal except these three comments. The `.ui` (+710 / -581, most of it the Settings box re-indenting the tab subtree) equals the reference except the title.
+  - Nothing in the ported code depends on the Stage1 driver:
+    - the plan block that moved before the Pass reads the travel through `travel_limits()`, which the Kinesis driver has too;
+    - the Stage1 moves of the points (`move_to()`, then `position()`) are unchanged.
+  - Layout (windows11 style, native platform, real fonts, window off screen). v1.6 measures as PIStage v2.8, v1.7 as PIStage v3.0. The left half of the Scan tab is not wider at any size:
+
+    | | v1.6 | v1.7 |
+    | --- | --- | --- |
+    | Scan page size hint | 826 px | 784 px |
+    | tab area / plots at 1661 x 994 (opening) | 832 / 805 px | 819 / 818 px |
+    | tab area / plots at 1509 x 994 (minimum) | 790 / 695 px | 790 / 695 px |
+    | tab area / plots at 1920 x 1032 | 948 / 948 px | 948 / 948 px |
+    | phase box / its edit field at 1661 px (needs 51) | 64 / 60 px | 94 / 52 px |
+    | window minimum | 1509 x 994 | 1509 x 994 |
+
+  - Version strings: `.ui` name, window title, `application_version` 'ThorlabsStage 1.7'. The QSettings org is unchanged.
+  - `test_thz_thorlabs_queue.py` (shared) was not changed. On v1.7 it fails, because a queue now waits for Run. It needs the three changes `test_thz_queue.py` got for PIStage v2.9 / v3.0:
+    - press Run after Queue Conf. when the program has `queue_waiting`;
+    - the fake lock-in answers the SR830 settings commands;
+    - the scan-error scenario expects one data file when the program has `plan_error`.
+- Verification (opto_test; native Qt platform with the window off screen, except where a test sets the offscreen platform itself; no hardware; temporary settings and data; empty `SYS_COM_MAIL_DIR`; no mail sent):
+  - New `OPTP_System/tests/test_thz_thorlabs_v17.py`: 74/74 on v1.7. On v1.6 it gives 6/36: only the static checks of both parts pass (title, recipe version, `self.ui` names); every scenario fails, and both runs count as incomplete.
+    - It runs `test_thz_v29.py` (54 checks) and `test_thz_v30.py` (20 checks), unchanged on disk, each in its own process. This system's adaptations are text replacements in memory, each required to match once:
+      - a Kinesis Stage1 fake (`move_to()` returns nothing);
+      - the recipe version 'ThorlabsStage 1.7';
+      - ThorlabsStage v1.6 as the previous version whose validator must load a v1.7 recipe and refuse one with a soak;
+      - the left half not wider than in v1.6 (826 px, as PIStage v2.8).
+    - Each run must end with its RESULT line for the GUI file under test, agree with the counted PASS / FAIL lines, report at least the checks of a complete run (54, 20) and exit with an error exactly when a check failed.
+    - Unadapted on v1.7: `test_thz_v29` 52/54 (the recipe version, and PIStage v2.8's validator, which refuses the Thorlabs iPos1 of 110 mm); `test_thz_v30` 19/20 (the recipe version).
+  - 11 in-memory mutants of v1.7 (one ported line reverted each, nothing written) each fail their checks:
+    - Run ignoring a waiting queue: 16 checks;
+    - no soak call: 3;
+    - no lock-in apply at Imp. Conf.: 9;
+    - the phase arrow not applying: 1;
+    - no lock-in export: 1;
+    - no Stop check after the Pass: 5;
+    - no X close filter: 4;
+    - the window's AutoBlock deciding the protective Block: 1;
+    - a new timer per scan, as in v1.6: 1;
+    - the plan error emitted before the end Block: 1;
+    - no ScanLog path without a scan: 6.
+  - With the path of v1.7: `test_thz_queue` 111/111, `test_thz_v19_point_io` 44/44, `test_thz_main_live_process` 18/18, `test_thz_lockin_leds` 19/19, `test_thz_v13_layout` 25/25, `test_rotary_coupling thz` 20/20, `test_realtime_reader thz` 27/27, `test_v43_live_process_file` all checks, `test_live_process_release` all checks, `test_thz_thorlabs_stage1` 18/18, `test_thz_notify` 28/29. `test_thz_v19_point_io`, `test_rotary_coupling`, `test_realtime_reader` and `test_thz_thorlabs_stage1` set the offscreen platform themselves (logic only).
+  - `test_thz_notify` failed only its clipboard check, on v1.7 and on v1.6 alike: the workstation was locked during the run, and Windows refuses clipboard access to every program then.
+  - `test_thz_thorlabs_queue.py` on v1.7: its first queue scenario fails 12 checks (the queue waits for Run), and the later scenarios wait for their timeouts, so the run was stopped. With the three changes above applied in memory: 115/115 on v1.7 and on v1.6.
+  - Python compile passes; CRLF kept; the .ui parses as XML and loads in QUiLoader; every `self.ui` name exists. `git diff --check` warns only about three moved lines that keep their old trailing spaces, as in PIStage v3.0.
+  - Screenshots of the Scan tab and of the Inst. Config. & Log tab at the opening size were checked by eye.
+  - The regression tests above ran before the comment-only edits of the review rounds; the new test ran again after the last one (74/74).
+- Codex review, round 1 (read-only, static; 7 findings, and nothing found in the reference changes, the Kinesis moves, the settings org, the recipe version, the phase arrows, the queue timer, the exit filter, the plan error, the Live Process code and the `.ui`). Fixed (test only):
+  5. The test counted a run as passed when it printed a RESULT line, whatever its exit code. Now the RESULT line must agree with the counted lines and the exit code.
+  6. The recipe "as the previous version saves it" was still marked 2.8; it is marked 'ThorlabsStage 1.6' now, with its label. The label of the recipe version check names 'ThorlabsStage 1.7' too.
+- Codex review, round 1, NOT changed (for the user):
+  1. A Kinesis stage whose travel limits cannot be read (`travel_limits()` returns None, None) is left out of the travel check. A plan beyond its travel is then refused by each move, and those points are NaN, as in v1.6. A soak lengthens the time the beam passes before the first point. The skip is older than this port (the same code checks the Kinesis Stage2 of PIStage); refusing a plan whose travel is unknown would change this system's scan policy.
+  2. Close Instr. processes events between the instruments it closes. A Run clicked in that time can start a scan, now also a waiting queue (inherited; the same in v1.6 and PIStage v3.0).
+  3. Run validates the recipes as they were read at Queue Conf. A queued file edited or deleted while the queue waits is not read again; a removed calibration file is found. This is PIStage v2.9's design: the queue holds the files as the order window listed them.
+  4. Two active lock-ins at the same SR830 address: the second's settings overwrite the first's, and each passes its own readback (inherited; PIStage the same).
+  7. A soak stopped within a 5 s step reports the time left at the start of that step, in the ScanLog line and so in the scan mail. The wait itself is right (PIStage v2.9 / v3.0 the same).
+- Codex review, round 2 (of the round-1 fixes and of this entry; read-only, static; 7 findings). Fixed:
+  1. The test took the last RESULT line anywhere in a run's output. Now it must be the run's last line and name the GUI file under test.
+  2. This entry said that a queue that never ran blocks the beam. The Block comes only when the first scan of a queue started with Run cannot start; a waiting queue deleted by Del. Queue, Stop or Exit moves nothing, as in PIStage v3.0.
+  3. A run that reported 0/0, or one without whole scenarios, passed the test. Now each run must report at least the checks of a complete run.
+  4. A recipe without the lock-in block also comes from an export without known lock-in settings. The comment in `apply_lockin_settings` and this entry say so.
+  5. The Stage1 boxes have different ranges; this entry names iPos1's.
+  6. Four of the tests listed set the offscreen platform themselves; this entry says so.
+  7. The soak's time left goes to the ScanLog and the scan mail too, not only to the display; this entry says so.
+- Codex review, round 3 (of the round-2 fixes; read-only, static; 5 findings). Fixed (text only):
+  3. The lock-in block is also left out when a connected lock-in's readbacks all failed: the comment and this entry say "without known lock-in settings".
+  4. The protective Block needs the first scan of a queue started with Run to fail at its start (its file cannot be applied, or an instrument is not ready); a Run whose validation fails leaves the queue waiting and moves nothing. This entry says so.
+  5. The v1.6 result of the new test is 6/36 with the stricter count.
+- Codex review, round 3, NOT changed (test only): 1. Upstream tests whose scenarios were swapped for duplicates with the same number of checks would still pass the count; the PIStage tests are pinned to their versions. 2. An exception in a Qt callback printed before an otherwise complete RESULT does not fail the test, as when the PIStage tests run directly.
+- Found, NOT changed: the "Found, NOT changed" items of PIStage v3.0 apply here unchanged (a temperature scan ramps before the plan check; `wait_beam_soak` reads its box from the scan thread; the inherited items of its review rounds).
+- Not checked: real instruments (SR830 commands and readback, the soak with the real flip mount, a failed real Block, the Kinesis Stage1 travel read before the Pass); the window's X with the real Windows title bar; opening and saving the `.ui` in Designer; a second Qt version.

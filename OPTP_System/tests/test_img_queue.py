@@ -210,6 +210,25 @@ class Lockin:
     timeout). get_x() is only used by the Stage1 peak search, which Imaging keeps off: it counts its calls."""
     def __init__(self, fail_on=()):
         self.fail_on, self.snaps = set(fail_on), 0
+        self.sens, self.tc, self.phase = 23, 8, 0.0  # as SR830 (by index; phase in degrees): v2.7 sends and reads them
+
+    def set_sensitivity(self, index):
+        self.sens = index
+
+    def set_time_constant(self, index):
+        self.tc = index
+
+    def set_phase(self, value):
+        self.phase = round(value, 2)
+
+    def get_sensitivity_index(self):
+        return self.sens
+
+    def get_time_constant_index(self):
+        return self.tc
+
+    def get_phase(self):
+        return self.phase
 
     def snap(self, *params):
         self.snaps += 1
@@ -329,6 +348,16 @@ def fake_order(entries):
 
 
 m.ask_queue_order = fake_order
+def press_run_if_waiting():
+    """v2.7: a Queue Conf. queue waits for Run. Connected after the program's own slot, so it runs once the queue
+    is set up; on earlier versions (no queue_waiting) it does nothing."""
+    if getattr(m, 'queue_waiting', lambda: False)():
+        ui.runButton.click()
+
+
+ui.queueScanConfig.clicked.connect(press_run_if_waiting)
+
+
 img_files = []  # [grid, img_update calls] per data file, as the scan thread's signals reach the window
 img_shots = []  # (image data, transform) of the program's ImageItem per data file, after its last pixel
 real_img_setup, real_img_update = m.on_img_setup, m.on_img_update
@@ -770,8 +799,8 @@ scenario('stop', lambda: stop_case(
     setup_kwargs={'stage_delay': 0.03}, during=press_stop))
 scenario('stopmarks', lambda: check('Scan Queue box after Stop: scan 1 ✗, scans 2 and 3 not run',
                                     [r[:2] for r in queue_rows()[1:]] == ['✗ ', '  ', '  '], queue_rows()))
-scenario('error', lambda: stop_case(
-    'error', 'scan error in scan 2 (Rotary1 target 60 outside 0 .. 50)', 2,
+scenario('error', lambda: stop_case(  # v2.7 checks the plan before the data file: no file for the rejected scan 2
+    'error', 'scan error in scan 2 (Rotary1 target 60 outside 0 .. 50)', 1 if 'plan_error' in source else 2,
     'Queue stopped at scan 2/3 (q_set2.json): scan error:',
     configs=lambda: [config('q_set1.json', 10.0, 5.0, 45.0, 22.5), config('q_set2.json', 12.0, 60.0, 56.25, 22.5),
                      config('q_set3.json', 14.0, 5.0, 90.0, -22.5)]))
@@ -2327,7 +2356,7 @@ def recipe_compatibility():
     payload = json.loads(config('q_fmt.json', 10.0, 5.0, 45.0, 22.5).read_text(encoding='utf-8'))
     head = {k: payload.get(k) for k in ('format', 'schema_version', 'application_version')}
     check(f'an exported recipe carries its identifiers literally {head}',
-          head == {'format': 'OPTP_Image.scan_config', 'schema_version': 1, 'application_version': '2.6'}
+          head == {'format': 'OPTP_Image.scan_config', 'schema_version': 1, 'application_version': SRC.stem.split('_v')[-1]}
           and type(head['schema_version']) is int)
     fields25, collect25, validate25 = v25_recipe_code()
     ui.iPos1.setValue(13.0)
@@ -2338,7 +2367,7 @@ def recipe_compatibility():
     check(f"a recipe written by v2.5's own collect_scan_config: application_version {old['application_version']!r}, "
           f"exactly v2.5's {len(fields25)} fields; v2.6 adds {added[0]} and drops {added[1]}",
           old['format'] == 'OPTP_Image.scan_config' and old['application_version'] == '2.5'
-          and sorted(old['parameters']) == sorted(fields25) and added == (['fmRefBlock'], []))
+          and sorted(old['parameters']) == sorted(fields25) and added == ([f for f in ('beamSoak', 'fmRefBlock') if f in m.SCAN_CONFIG_FIELDS], []))
     known_start()
     ui.fmRefBlock.setChecked(True)  # on in the window: the v2.5 recipe must switch it off
     warnings.clear()
