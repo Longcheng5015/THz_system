@@ -3154,8 +3154,8 @@ class moSys:
         self._console_signal = ConsoleSignal()
         self._console_signal.text.connect(self.append_console_text, Qt.QueuedConnection)
         self._console_file_lock = threading.RLock()  # shared by stdout and stderr, which have their own locks
-        self._console_file = None
-        self._console_file_path = None
+        self._console_file_path = None  # the file last written, to know when a session header is due
+        self._console_file_failed = None  # the file that could not be written, so it is warned about once
         self._console_pending = []  # text printed before the data folder is set
         self._console_newline_held = False  # the box's last line break, shown when more text comes
         self._console_session = f"Session started {datetime.now():%Y-%m-%d %H:%M:%S} - {self.ui.windowTitle()}"
@@ -3176,7 +3176,6 @@ class moSys:
                 if getattr(sys, name) is stream:
                     setattr(sys, name, terminal)
         self._console_streams.clear()
-        self.close_console_file()
 
     def mirror_console_text(self, text: str):
         """Called by the mirror streams from any thread."""
@@ -3186,10 +3185,12 @@ class moSys:
     def write_console_file(self, text: str):
         """Append console text to LiveProcess_<date>.txt in the current data folder (any thread).
 
-        Text printed before the data folder is set is written first. Every write is flushed, so a crash
-        loses nothing. A new data folder or a new day opens a new file with a session header. If the file
-        cannot be written, one warning goes to the terminal and the box, and the file is tried again when
-        the folder or the day changes. Must not print(): that would come back here.
+        Text printed before the data folder is set is written first. The file is opened and closed at each
+        write (as the ScanLog file), so a crash loses nothing and the file is never held open: it can be
+        moved or zipped while the program runs, and the next write starts a new file in its place. A new
+        data folder, a new day or a new file starts with a session header. If the file cannot be written
+        (also while another program holds it), that text is dropped, one warning goes to the terminal and
+        the box, and the next write tries again. Must not print(): that would come back here.
         """
         with self._console_file_lock:
             self._console_pending.append(text)
@@ -3198,30 +3199,20 @@ class moSys:
                 return
             path = os.path.join(folder, f"LiveProcess_{datetime.now():%Y-%m-%d}.txt")
             try:
-                if path != self._console_file_path:
-                    self.close_console_file()
-                    self._console_file_path = path
-                    self._console_file = open(path, 'a', encoding='utf-8')
-                    self._console_file.write(f"\n{'=' * 72}\n{self._console_session}\n{'-' * 72}\n")
-                if self._console_file is not None:
-                    self._console_file.write(''.join(self._console_pending))
-                    self._console_file.flush()
+                with open(path, 'a', encoding='utf-8') as f:
+                    if path != self._console_file_path or f.tell() == 0:
+                        f.write(f"\n{'=' * 72}\n{self._console_session}\n{'-' * 72}\n")
+                    f.write(''.join(self._console_pending))
+                self._console_file_path = path
+                self._console_file_failed = None
             except OSError as e:
-                self.close_console_file()
-                warning = f"Warning: could not write Live Process file {path}: {e}\n"
-                if self._console_terminal is not None:
-                    self._console_terminal.write(warning)
-                self._console_signal.text.emit(warning)
+                if path != self._console_file_failed:  # one warning per file until a write succeeds
+                    self._console_file_failed = path
+                    warning = f"Warning: could not write Live Process file {path}: {e}\n"
+                    if self._console_terminal is not None:
+                        self._console_terminal.write(warning)
+                    self._console_signal.text.emit(warning)
             self._console_pending.clear()
-
-    def close_console_file(self):
-        with self._console_file_lock:
-            if self._console_file is not None:
-                try:
-                    self._console_file.close()
-                except OSError:
-                    pass
-                self._console_file = None
 
     @Slot(str)
     def append_console_text(self, text: str):

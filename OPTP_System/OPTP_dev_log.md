@@ -1278,3 +1278,17 @@ The overall objective of this debug/development branch is to make the OPTP scan 
       2. A data file saves every rotary's step array, but neither the active rotaries nor the rotation mode. The file alone does not say which rotary moved. It never did: coupled mode and the calibration table differ from the step arrays too. The ScanLog header lists the active rotaries and the mode.
       3. A failed SNAP or peak-search read ends an OPTP scan with an error before its reading reaches the box, so the box keeps the last good value. The peak search does not show non-finite readings either.
 - Not checked: real instruments; `test_pump_power` and `test_scanlog` (they write into the real data folder; not run); opening and saving the `.ui` in Designer.
+
+### v5.0 - the Live Process file is no longer held open (in place)
+- Date: 2026-12-27
+- Main change (as THz Emission PIStage v3.0, same day): `LiveProcess_YYYY-MM-DD.txt` is opened and closed at each write, as the ScanLog file. Before, it stayed open from the first write until the program quit, so Windows refused to move it, and zip tools that refuse other writers (7-Zip without its -ssw switch) could not read it, while the program ran. The user found this on THz Emission PIStage v3.0 after LNO TEST 2.
+- Details (the function was byte-identical to PIStage v3.0 and is again after the change):
+  - `write_console_file` appends with `with open(path, 'a')`. `close_console_file` and `_console_file` are removed; `stop_console_mirror` no longer closes a file.
+  - A session header is written when the data folder or the day changes (as before), and also when the file is new or empty, so after the file was moved away the next write starts a new file there with a header.
+  - A failed write (also while another program holds the file) drops that text and gives one warning per file until a write succeeds; the next write tries again. Before, after a failed write the file was not tried again until the folder or the day changed.
+  - Cost: 0.38 ms per write, against 0.01 ms with the file kept open (4000 writes on the lab PC).
+- Verification (opto_test; no hardware; temporary settings and data; no mail; `SYS_COM_MAIL_DIR` pointed at an empty folder):
+  - New `OPTP_System/tests/test_live_process_release.py OPTP_System/OPTP_system_iTC_v5.0.py`: all 3 checks pass (the file opens as 7-Zip opens it and can be moved while the program runs; after the move the next print starts a new file with a session header; a print while another handle holds the file gives one warning, and the next print goes in). On v4.9 it fails at the first check with Windows error 32 (sharing violation).
+  - `test_v43_live_process_file` (its quit check now reads `_console_file` with `getattr`): all checks pass. `test_optp_queue` 137/137 on the native platform with the window off screen. `test_thz_notify` 29/29 with `QT_QPA_PLATFORM=offscreen`; on the native platform 28/29, only its clipboard check failed, as on the other four systems in the same run (Windows refused clipboard access; see the earlier locked-session notes).
+  - Python compile passes; CRLF kept; no whitespace errors.
+- Not checked: Explorer's "Compressed (zipped) folder" and 7-Zip themselves (the test opens the file the way 7-Zip does); real instruments.

@@ -1641,3 +1641,21 @@ This document records the overall development and debugging history for the THz 
   - Found, NOT changed (Kinesis setting, not program code): Kinesis assigns the stage type MTS50-Z8 (a 50 mm linear stage, travel 0 .. 50) to controller 27005004 (`C:\ProgramData\Thorlabs\MotionControl\ThorlabsDeviceConfiguration.xml`), while Rotary2 (27005114) has PRM1-Z8. `RotaryStage` loads this stage type, so with a PRM1Z8 mount on that controller a target in degrees is scaled as millimetres and targets above 50 are refused by the travel check. The stage type is chosen in the Kinesis software. The user switched it to PRM1/M-Z8 and homed the axis (2026-12-27); v2.8 then reported travel 0 .. 360 for Rotary3, and moves to 45 and 135 turned the plate by 45 and 90 deg (checked by eye).
 - Verification: the three `.ui` files parse as XML, CRLF kept, `git diff` shows one changed line per file.
 - Not checked: opening the `.ui` in Designer; starting the programs with an empty QSettings.
+
+### PIStage v3.0, ThorlabsStage v1.6 - the Live Process file is no longer held open (in place)
+- Date: 2026-12-27
+- Main change: `LiveProcess_YYYY-MM-DD.txt` is opened and closed at each write, as the ScanLog file. Before, it stayed open from the first write until the program quit, so after LNO TEST 2 the user could not move or zip it while v3.0 was open.
+- Details:
+  - `write_console_file` appends with `with open(path, 'a')`. `close_console_file` and `_console_file` are removed; `stop_console_mirror` no longer closes a file.
+  - A session header is written when the data folder or the day changes (as before), and also when the file is new or empty, so after the file was moved away the next write starts a new file there with a header.
+  - A failed write (also while another program holds the file, for example a zip tool that refuses other writers) drops that text and gives one warning per file until a write succeeds; the next write tries again. Before, after a failed write the file was not tried again until the folder or the day changed.
+  - Cost: 0.38 ms per write, against 0.01 ms with the file kept open (4000 writes on the lab PC). The file of 27 December has 31852 lines from about 6 h of TEST 2, so about 1 ms per second.
+- Verification (opto_test; no hardware; temporary settings and data; no mail sent):
+  - New `OPTP_System/tests/test_live_process_release.py`: all 3 checks pass on v3.0: the file opens for reading with only readers shared (as 7-Zip opens files without its -ssw switch) and can be moved while the program runs; the next print starts a new file with a session header; a print while another handle holds the file gives one warning, and the next print goes in. On v2.9 it fails at the first check with Windows error 32 (sharing violation), the problem the user found.
+  - `test_v43_live_process_file` reads `_console_file` with `getattr` in its quit check, as the attribute is gone; all checks pass on v3.0 and on v2.9.
+  - With the path of v3.0: `test_thz_v29` 54/54, `test_thz_queue` 111/111 and `test_thz_main_live_process` 18/18 on the native Qt platform (window off screen); `test_thz_v30` 20/20, `test_thz_v19_point_io` 44/44 and `test_thz_notify` 29/29 with `QT_QPA_PLATFORM=offscreen`. With offscreen, the first three failed only layout and text-fit checks (other fonts), and passed on the native platform.
+  - Python compile passes; CRLF kept.
+  - ThorlabsStage v1.6 (the user asked for the other systems too; the function was byte-identical and is again): `test_live_process_release` all 3 checks (v1.5 fails at the first, Windows error 32), `test_v43_live_process_file` all checks, `test_thz_thorlabs_queue` 115/115 on the native platform; `test_thz_notify` 29/29 with offscreen and 28/29 on the native platform, only its clipboard check failed, as on OPTP v5.0, MO v3.6 and OPTP Imaging v2.6 in the same run (Windows refused clipboard access).
+  - OPTP v5.0, MO v3.6 and OPTP Imaging v2.6 got the same change (their dev logs).
+- Found, NOT changed: all earlier versions since OPTP v4.3, THz Emission v1.8, MO v2.9 and OPTP Imaging v2.0 still hold the file open.
+- Not checked: Explorer's "Compressed (zipped) folder" and 7-Zip themselves (the test opens the file the way 7-Zip does); the v3.0 that was open on the lab PC during this change keeps the old code until it is restarted; real instruments.

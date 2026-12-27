@@ -200,7 +200,7 @@ with tempfile.TemporaryDirectory(prefix='live_process_file_') as tmp:
 
         # ---- quit: file closed, later prints reach only the terminal ----
         app.aboutToQuit.emit()
-        assert sys.stdout is out and sys.stderr is err and m._console_file is None
+        assert sys.stdout is out and sys.stderr is err and getattr(m, '_console_file', None) is None
         print('AFTER_QUIT_NOT_IN_FILE')
         assert 'AFTER_QUIT_NOT_IN_FILE' not in today_file.read_text(encoding='utf-8')
         files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob('LiveProcess_*.txt'))
